@@ -228,6 +228,23 @@ class TrackManIntegrationTests(unittest.TestCase):
         for endpoint in ("connect", "disconnect", "poll", "sync"):
             self.assertEqual(self.client.post("/me/trackman/" + endpoint).status_code, 400)
 
+    def test_local_maintenance_flag_still_works_with_global_guard_configured(self):
+        local_instance = os.path.join(self.tmp.name, "local-instance")
+        os.makedirs(local_instance)
+        self.app.instance_path = local_instance
+        global_flag = os.path.join(self.tmp.name, "global-security-maintenance")
+        with patch.dict(os.environ, {"SHANKLIFE_MAINTENANCE_FILE": global_flag}):
+            self.assertEqual(self.client.get("/api/v1/health").status_code, 200)
+            from pathlib import Path
+            local_flag = Path(local_instance) / "maintenance.lock"
+            local_flag.write_text("local release")
+            self.assertEqual(self.client.get("/api/v1/health").status_code, 503)
+            local_flag.unlink()
+            Path(global_flag).write_text("security maintenance")
+            self.assertEqual(self.client.get("/api/v1/health").status_code, 503)
+            Path(global_flag).unlink()
+            self.assertEqual(self.client.get("/api/v1/health").status_code, 200)
+
     def test_views_and_native_statistics_source_filters(self):
         self.seed_card()
         for path in ("/me/trackman/", "/me/rounds", "/stats/", "/stats/ai"):

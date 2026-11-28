@@ -2,6 +2,8 @@
 
 ## [2.1.6] - 2026-11-28
 
+- Sikrer at vedlikeholdssiden vises på begge adresser også med isolert serverdrift.
+
 - Retter automatisk TrackMan-import når enkelte handicap- eller andre delsvar er utilgjengelige. Runder og andre tilgjengelige data hentes videre.
 - Bevarer tidligere kjente data og lagrer feilsvaret med datadekning i det private arkivet. Manglende data blir ikke rapportert som en tom, vellykket import.
 - Gir den planlagte historikkjobben tid til å behandle flere tilkoblede brukere uten å avbrytes etter ti minutter.

@@ -418,7 +418,7 @@ def create_app():
     def show_maintenance_page():
         if request.path.startswith("/static/"):
             return None
-        if maintenance_file_path(app).exists():
+        if maintenance_file_path(app).exists() or (Path(app.instance_path) / "maintenance.lock").exists():
             return send_file(
                 app.root_path + "/static/maintenance.html",
                 mimetype="text/html",

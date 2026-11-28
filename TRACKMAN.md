@@ -164,3 +164,15 @@ the existing `pytest.ini` security fixture plugin. Keep the clone directory name
 `shanklife_pro` beneath a unique temporary parent so that the shared-auth fixture
 uses this app's user scope. A bare unittest run does not load the plugin; do not
 disable production security to compensate.
+
+Isolated deployment maintenance uses two per-app markers: the app-local
+`instance/maintenance.lock` and `/run/shanklife-pro-maintenance.lock` for nginx.
+`www-data` must be able to stat the nginx marker without entering private runtime
+directories. Install/migrate the guards with
+`sudo python3 scripts/install_maintenance_proxy.py --app-dir /home/kristian/shanklife_pro --port 5055 --maintenance-file /run/shanklife-pro-maintenance.lock`.
+Create both per-app markers before source changes, require both public hosts to
+serve static HTTP 503, and retain them through restart. The app also checks its
+local marker even when its configured maintenance path is the global security
+marker. Remove only the per-app deployment markers after runtime verification;
+never create/remove `/etc/shanklife/webapps-maintenance` as an incidental app
+deploy action. Back up both nginx vhosts before changing either.
