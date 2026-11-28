@@ -66,3 +66,7 @@
 - Starttider search count is a capacity filter, not a mandatory booking size. Accept one through the searched count of explicitly selected, verified players, with self first. Freeze and recheck actual participant count for both bookings and new jobs; never send unnamed extra players.
 
 - Security runtime (2026-10-22): production launchers use the pre-provisioned `/opt/shanklife/venvs/sl-pro` and Gunicorn on loopback. Do not recreate the old `/tmp` venv at boot. During security maintenance the global marker `/etc/shanklife/webapps-maintenance` intentionally prevents service startup; do not remove it or start nginx as an incidental verification step.
+
+- TrackMan non-null GraphQL field failures may null the complete me/node parent. Validate root/node/page parent shapes, retain the returned failed observation privately, and continue other data sources without erasing known historical records.
+- Since the shared security layer, run tests with pytest.ini's security_test_support plugin (or explicitly configure that same test client for unittest). Name the isolated clone directory shanklife_pro under a unique /tmp parent; otherwise the shared-auth fixture infers the wrong app scope.
+- Before deploying into a Git worktree whose index predates a file-based release, compare every current file against the committed GitHub release blobs. If all match, preserve that deployed source baseline; never merge over unknown local edits. Do not reinstall the legacy cron or /tmp runtime when deploying to isolated sl-pro/Gunicorn services.

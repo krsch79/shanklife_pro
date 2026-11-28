@@ -103,24 +103,35 @@ an existing manual record: identity is independent of environment/source.
 ## Runtime and development
 
 `python scripts/sync_trackman.py [--user-id N]` runs a full history reconciliation
-for connected users. `scripts/deploy.sh` installs the cron block at 00:17, 06:17,
-12:17 and 18:17. It defers while maintenance is active. Logs show counts/status
-only. UI sync jobs run in a daemon thread, so a process restart interrupts them;
+for connected users. Production cron `/etc/cron.d/shanklife-isolated-jobs`
+starts `shanklife-trackman-cron.service` at 00:17, 06:17, 12:17 and 18:17
+(Europe/Oslo). The isolated service runs as `sl-pro` with its pre-provisioned
+`/opt/shanklife/venvs/shanklife_pro-20261022` runtime, private environment files,
+and existing filesystem restrictions. Do not reinstall the legacy user crontab
+or recreate the old `/tmp` runtime. Its timeout override is in
+`deploy/shanklife-trackman-cron.override.conf`; a full reconciliation of multiple
+accounts may exceed the former 600-second limit. The one-hour cap remains below
+the six-hour schedule interval. Both global security and app maintenance guards
+must remain in place. Logs show counts/status only. UI sync jobs run in a daemon thread, so a process restart interrupts them;
 the next full sync safely upserts the same remote IDs. Each index/record/projection
 write is committed before the next network request, so full-history retrieval
 does not hold a SQLite writer lock while waiting for TrackMan. No archive records are
 silently removed when TrackMan hides/deletes a source or a request fails.
 
-Use a fresh temporary virtualenv with `requirements.txt`, a private temporary
-SQLite database and `python -m unittest discover -s tests -p 'test_*.py'`.
-Never run development against `/Volumes/Shared` or the production database.
+Use a fresh Python 3.11 virtualenv with `pip install -r requirements.txt pytest`,
+a private temporary SQLite database, and the app directory name `shanklife_pro`.
+Run `SECURITY_SESSION_SECRET=synthetic-local-test-secret SHANKLIFE_MAIL_DISABLED=1
+python -m pytest -q` (environment assignments and command on one shell line),
+which loads `pytest.ini`'s shared-security fixture plugin. Never run development
+against `/Volumes/Shared` or the production database.
 Read-only live verification uses SQLite URI `mode=ro`/`PRAGMA query_only=ON`.
 The independently requested tester must check data isolation, source filters,
 missing/zero/partial/putting rules, pagination, retries, refresh, export and mobile
 layout. Desktop/iPhone browser emulation is not a physical iPhone test.
 
-Production deployment enables maintenance before modifying production source,
-backs up data and uses the exact committed version. The nginx maintenance setup
+Production deployment enables maintenance before modifying production source
+and uses the exact committed version. Code-only releases retain source rollback;
+schema migrations or bulk data rewrites require one verified database backup. The nginx maintenance setup
 makes the static page available through app restarts; nginx configs are backed
 up before edits and validated before reload. `SHANKLIFE_GIT_SOURCE` may point to a
 Git bundle created from named `main` for Pi fetch when HTTPS auth is unavailable.
@@ -130,3 +141,26 @@ For an already approved local archive, administrators may use
 JSON on standard input. It verifies the token's player ID against the archive
 and the existing binding, encrypts credentials with the target server's key and
 upserts records for that user only. Never commit or log the transfer payload.
+
+## Partial GraphQL responses (2.1.6)
+
+A failed non-null handicap field (observed at
+`me.hcp.currentRecord.adjustmentBasedOn`) can null the entire `me` parent.
+Root, node and nested-page reads validate parents before indexing them. Such a
+source is reported failed/partial, its exact returned observation and error paths
+are saved under `partial_responses`, and its good historical canonical data is
+preserved. Other roots, including activities and scorecards, continue. Missing
+pages or error-null sources must never be treated as successfully empty.
+
+This release changes code only, with no schema migration or bulk rewrite; use
+`SHANKLIFE_DATABASE_CHANGES=0`. Routine archive upserts during a normal sync do
+not change that classification. Keep a verified source rollback and retain
+service UID/ACL restrictions. The legacy deploy script predates isolated systemd
+jobs: use a reviewed manifest deployment for this release, do not reinstall its
+old cron/runtime configuration.
+
+For local regression tests use a fresh Python 3.11 environment and pytest with
+the existing `pytest.ini` security fixture plugin. Keep the clone directory name
+`shanklife_pro` beneath a unique temporary parent so that the shared-auth fixture
+uses this app's user scope. A bare unittest run does not load the plugin; do not
+disable production security to compensate.

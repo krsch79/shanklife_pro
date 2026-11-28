@@ -55,6 +55,55 @@ class TrackManProjectionTests(unittest.TestCase):
 
 
 class TrackManTransportTests(unittest.TestCase):
+    def test_null_me_from_hcp_error_is_recoverable_and_retains_observation(self):
+        path = ["me", "hcp", "currentRecord", "adjustmentBasedOn"]
+        responses = [
+            {"data": {"me": None}, "errors": [{"path": path, "message": "private upstream detail"}]},
+            {"data": {"me": {"scorecards": [{"id": "new-card"}]}}},
+        ]
+        client = TrackManClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=responses.pop(0))))
+        client.schema = {"Me": {"fields": [{"name": name, "args": [], "type": {"kind": "OBJECT", "name": "Value"}} for name in ("hcp", "scorecards")]}}
+        client.bounded_selection = lambda *args, **kwargs: "__typename"
+        with self.assertRaises(TrackManError) as caught:
+            client.root("hcp")
+        self.assertEqual(caught.exception.partial_data, {"me": None})
+        self.assertEqual(caught.exception.partial_paths, [".".join(path)])
+        self.assertNotIn("private upstream detail", str(caught.exception))
+        cards, _ = client.root("scorecards")
+        self.assertEqual(cards, [{"id": "new-card"}])
+        self.assertEqual(client.read_errors, [])
+        client.close()
+
+    def test_failed_null_source_is_distinct_from_genuine_absence(self):
+        for response, should_fail in [
+            ({"data": {"me": {"hcp": None}}}, False),
+            ({"data": {"me": {"hcp": None}}, "errors": [{"path": ["me", "hcp"]}]}, True),
+            ({"data": {"me": None}}, True),
+            ({"data": {"me": {}}}, True),
+        ]:
+            with self.subTest(response=response):
+                client = TrackManClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=response)))
+                client.schema = {"Me": {"fields": [{"name": "hcp", "args": [], "type": {"kind": "OBJECT", "name": "Hcp"}}]}}
+                client.bounded_selection = lambda *args, **kwargs: "__typename"
+                if should_fail:
+                    with self.assertRaises(TrackManError): client.root("hcp")
+                else:
+                    self.assertEqual(client.root("hcp"), (None, False))
+                client.close()
+
+    def test_null_node_and_null_paginated_parent_are_recoverable(self):
+        client = TrackManClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"data": {"node": None}, "errors": [{"path": ["node", "events"]}]})))
+        client.bounded_selection = lambda *args, **kwargs: "__typename"
+        with self.assertRaises(TrackManError) as caught:
+            client.node("own-card", "Scorecard")
+        self.assertEqual(caught.exception.partial_data, {"node": None})
+        client.schema = {"Thing": {"fields": [{"name": "events", "type": {"kind": "OBJECT", "name": "Segment"}, "args": [{"name": "skip"}, {"name": "take"}]}]}}
+        record = {"events": {"items": [{"id": "known"}], "totalCount": 2, "pageInfo": {"hasNextPage": True}}}
+        with self.assertRaises(TrackManError):
+            client.expand_pages(record, 'node(id:"own-card")', "Thing")
+        self.assertEqual(record["events"]["items"], [{"id": "known"}])
+        client.close()
+
     def test_graphql_partial_data_requires_explicit_mode_and_manifest(self):
         transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"data": {"node": {"measurement": None}}, "errors": [{"message": "private body", "path": ["node", "measurement"]}]}))
         client = TrackManClient(transport=transport)
@@ -424,6 +473,38 @@ class TrackManIntegrationTests(unittest.TestCase):
             with patch("services.trackman_sync.TrackManClient", Client), patch("services.trackman_sync.ROOTS", ("scorecards",)):
                 manifest = sync_account(self.owner)
             self.assertEqual(manifest["sources"]["scorecards"]["state"], "fetched")
+
+    def test_failed_hcp_does_not_block_new_rounds_or_erase_known_hcp(self):
+        from services.trackman_sync import sync_account, store_tokens, archive
+        from services.trackman_models import TrackManAccount, TrackManArchive, TrackManRound
+        class Client:
+            def __init__(self, *args):
+                self.schema = {}; self.gaps = set(); self.boundaries = set(); self.read_errors = []
+            def load_schema(self): return {}
+            def query(self, *args): return {"me": {"profile": {"id": "own-player"}}}
+            def root(self, name, *args, **kwargs):
+                if name == "hcp":
+                    self.read_errors = ["me.hcp.currentRecord.adjustmentBasedOn"]
+                    self.gaps.update(self.read_errors)
+                    raise TrackManClient.incomplete_read(self, "Handicap unavailable", {"me": None})
+                self.read_errors = []
+                return [{"id": "new-card", "__typename": "Scorecard"}], True
+            def node(self, *args): return scorecard(id="new-card")
+            def close(self): pass
+        with self.app.app_context():
+            store_tokens(self.db.session.get(TrackManAccount, self.owner), {"access_token": "fake-only", "expires_in": 3600})
+            archive(self.owner, "hcp", "current", {"known": 12.3})
+            self.db.session.commit()
+            with patch("services.trackman_sync.TrackManClient", Client), patch("services.trackman_sync.ROOTS", ("hcp", "scorecards")):
+                report = sync_account(self.owner)
+            self.assertEqual(report["sources"]["hcp"]["state"], "failed")
+            self.assertEqual(report["sources"]["scorecards"]["state"], "fetched")
+            self.assertEqual(TrackManRound.query.filter_by(user_id=self.owner).one().remote_id, "new-card")
+            self.assertEqual(json.loads(TrackManArchive.query.filter_by(user_id=self.owner, category="hcp").one().payload), {"known": 12.3})
+            failed = json.loads(TrackManArchive.query.filter_by(user_id=self.owner, category="partial_responses").one().payload)
+            self.assertEqual(failed["data"], {"me": None})
+            self.assertEqual(failed["source"], "hcp")
+            self.assertEqual(self.db.session.get(TrackManAccount, self.owner).sync_state, "partial")
 
     def test_expired_device_does_not_keep_polling(self):
         from services.secret_store import encrypt_secret

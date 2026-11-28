@@ -95,6 +95,15 @@ def preserve_known(previous, incoming):
     return incoming
 
 
+def archive_failed_read(user_id, category, identity, error):
+    if not hasattr(error, "partial_data"):
+        return
+    partial = {"source": category, "remote_id": str(identity), "errors": error.partial_paths, "data": error.partial_data}
+    digest = hashlib.sha256(json.dumps(partial, sort_keys=True).encode()).hexdigest()
+    archive(user_id, "partial_responses", digest, partial)
+    db.session.commit()  # Release the writer lock before the next source read.
+
+
 def archive_read(user_id, category, identity, data, client):
     data = own_record(data)
     errors = getattr(client, "read_errors", None)
@@ -176,6 +185,7 @@ def sync_account(user_id):
                                 try:
                                     detail = client.node(identity, actual)
                                 except TrackManError as exc:
+                                    archive_failed_read(user_id, source, identity, exc)
                                     detail_failures += 1
                                     manifest["errors"].append({"source": source, "message": str(exc), "remote_id": identity})
                                     count += 1
@@ -225,6 +235,7 @@ def sync_account(user_id):
                             raise TrackManError("TrackMan-pagineringen overskred sikkerhetsgrensen.")
                 except TrackManError as exc:
                     db.session.rollback()
+                    archive_failed_read(user_id, source, "page:" + str(offset), exc)
                     manifest["sources"][source] = {"state": "failed", "count": count}
                     manifest["errors"].append({"source": source, "message": str(exc)})
                 run.manifest = json.dumps(manifest, ensure_ascii=False)
@@ -234,6 +245,7 @@ def sync_account(user_id):
                     try:
                         card = client.node(identity, "Scorecard")
                     except TrackManError as exc:
+                        archive_failed_read(user_id, "scorecards", identity, exc)
                         manifest["errors"].append({"source": "referenced_scorecards", "remote_id": identity, "message": str(exc)})
                         continue
                     card = archive_read(user_id, "scorecards", identity, card, client)

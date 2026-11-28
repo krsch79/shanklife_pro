@@ -1,5 +1,11 @@
 # Shanklife Pro Changelog
 
+## [2.1.6] - 2026-11-28
+
+- Retter automatisk TrackMan-import når enkelte handicap- eller andre delsvar er utilgjengelige. Runder og andre tilgjengelige data hentes videre.
+- Bevarer tidligere kjente data og lagrer feilsvaret med datadekning i det private arkivet. Manglende data blir ikke rapportert som en tom, vellykket import.
+- Gir den planlagte historikkjobben tid til å behandle flere tilkoblede brukere uten å avbrytes etter ti minutter.
+
 ## [2.1.5] - 2026-10-22
 
 - Sikkerhetsoppdatering: strengere tilgangskontroll, beskyttelse av endringer og isolert serverdrift. Webtjenestene forblir i vedlikehold til de er særskilt gjenåpnet.

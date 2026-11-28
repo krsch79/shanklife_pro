@@ -195,15 +195,28 @@ class TrackManClient:
         suffix = "(" + ",".join(options) + ")" if options else ""
         target = named_type(field["type"])["name"]
         selection = self.bounded_selection(target, path=name) if detail else ("items { __typename id kind time } pageInfo { hasNextPage } totalCount" if name == "activities" else "__typename id")
-        return self.query("{ me { " + name + suffix + " { " + selection + " } } }", allow_partial=detail)["me"][name], paging
+        result = self.query("{ me { " + name + suffix + " { " + selection + " } } }", allow_partial=detail)
+        me = result.get("me")
+        if not isinstance(me, dict) or name not in me or (me[name] is None and self.read_errors):
+            raise self.incomplete_read("TrackMan kunne ikke levere datakilden " + name + ". Andre datakilder behandles videre.", result)
+        return me[name], paging
+
+    def incomplete_read(self, message, data):
+        # A non-null GraphQL field failure can null its entire parent, including
+        # `me`. Retain that observation without replacing any good archive data.
+        error = TrackManError(message)
+        error.partial_data = data
+        error.partial_paths = list(self.read_errors)
+        return error
 
     def node(self, identity, type_name):
         self.pages = []
         self.read_errors = []
         selection = self.bounded_selection(type_name)
-        record = self.query("query($id:ID!){ node(id:$id){ ... on " + type_name + " { " + selection + " } } }", {"id": identity}, allow_partial=True)["node"]
-        if record is None:
-            raise TrackManError("TrackMan kunne ikke åpne en oppført aktivitet/runde.")
+        result = self.query("query($id:ID!){ node(id:$id){ ... on " + type_name + " { " + selection + " } } }", {"id": identity}, allow_partial=True)
+        record = result.get("node")
+        if not isinstance(record, dict):
+            raise self.incomplete_read("TrackMan kunne ikke åpne en oppført aktivitet/runde.", result)
         self.expand_pages(record, "node(id:" + json.dumps(identity) + ")", type_name)
         return record
 
@@ -237,10 +250,13 @@ class TrackManClient:
                     body = "... on " + type_name + " { " + sub + " }"
                     for step in reversed(expression):
                         body = step + " { " + body + " }"
-                    result = self.query("{ " + body + " }", allow_partial=True)
+                    observation = self.query("{ " + body + " }", allow_partial=True)
+                    result = observation
                     for step in expression:
-                        result = result[step.split("(")[0]]
-                    page = result[name]
+                        result = result.get(step.split("(")[0]) if isinstance(result, dict) else None
+                    page = result.get(name) if isinstance(result, dict) else None
+                    if not isinstance(page, (dict, list)):
+                        raise self.incomplete_read("TrackMan returnerte en utilgjengelig dataside. Tidligere data er beholdt.", observation)
                     batch = items_of(page)
                     if not batch and has_next(page, 0):
                         raise TrackManError("TrackMan returnerte en tom side før siste side.")
