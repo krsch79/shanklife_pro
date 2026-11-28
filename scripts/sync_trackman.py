@@ -14,7 +14,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--user-id", type=int)
     args = parser.parse_args()
-    if Path(os.environ.get("SHANKLIFE_MAINTENANCE_FILE", str(ROOT / "instance" / "maintenance.lock"))).exists():
+    local_flag = ROOT / "instance" / "maintenance.lock"
+    if local_flag.exists() or Path(os.environ.get("SHANKLIFE_MAINTENANCE_FILE", str(local_flag))).exists():
         print("TrackMan sync deferred during maintenance.")
         return 0
     from app import create_app
@@ -26,7 +27,7 @@ def main():
     failed = False
     with app.app_context():
         from app import maintenance_file_path
-        if maintenance_file_path(app).exists():
+        if maintenance_file_path(app).exists() or local_flag.exists():
             print("TrackMan sync deferred during maintenance.")
             return 0
         accounts = TrackManAccount.query.filter(TrackManAccount.credentials.isnot(None), TrackManAccount.device_credentials.is_(None))
