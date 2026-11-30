@@ -34,3 +34,16 @@ assert.deepEqual(['Putter','9Iron','3Wood','2Hybrid','PitchingWedge','Driver','S
   ['Driver','3Wood','5Wood','2Hybrid','3Iron','9Iron','10Iron','PitchingWedge','52Wedge','SandWedge','58Wedge','LobWedge','Putter']);
 assert.ok(m.compareClubs('3Wood','Ukjent kølle') < 0);
 console.log('Club list and comparisons follow bag order with numeric ordering and explicit unknown clubs.');
+const courseHoles=Array.from({length:18},(_,i)=>({phase:'round',number:i+1,par:[8,11].includes(i+1)?3:4}));
+const courseShots=courseHoles.map(h=>({round_id:197,phase:'round',hole:h.number,par:h.par,number:1,club:[8,11].includes(h.number)?'7Iron':'Driver',eligible:true,values:{'measurement.spinRate':3000}}));
+const drivers=courseShots.filter(row=>row.club==='Driver');
+const coverage=m.holeCoverage({id:197,holes:courseHoles},courseShots,drivers);
+assert.equal(coverage.total,18);assert.equal(coverage.matched,16);assert.equal(drivers.length,16);
+assert.deepEqual(coverage.holes.filter(h=>!h.count).map(h=>[h.number,h.par,h.first.club]),[[8,3,'7Iron'],[11,3,'7Iron']]);
+assert.equal(coverage.holes.at(-1).number,18);assert.equal(coverage.holes.at(-1).count,1);
+const extra=[{round_id:999,hole:8,phase:'round',number:1,club:'Driver',eligible:true},{round_id:197,hole:8,phase:'round',number:0,club:'Putter',eligible:false},{round_id:197,hole:8,phase:'playoff',number:1,club:'PitchingWedge',eligible:true},{round_id:197,hole:null,phase:'round',club:'Driver',eligible:true}];
+const partial=m.holeCoverage({id:197,holes:[{number:1,par:null},{number:2,par:3,played:false}]},extra,extra);
+assert.equal(partial.total,4);assert.equal(partial.unplaced,1);assert.equal(partial.holes.find(h=>h.phase==='round'&&h.number===8).first,null);
+assert.equal(partial.holes.find(h=>h.number===1).par,null);assert.equal(partial.holes.find(h=>h.number===2).played,false);
+assert.equal(partial.holes.at(-1).first.club,'PitchingWedge');
+console.log('Round coverage separates16driver swings from18hole numbers, preserves par3irons, missing par, unplayed holes and playoff phases, and excludes foreign rounds and assigned first clubs.');

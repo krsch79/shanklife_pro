@@ -83,6 +83,29 @@ export function grouped(rows, key) {
   for (const row of rows) {const id = key(row); if (!groups.has(id)) groups.set(id, []); groups.get(id).push(row);}
   return groups;
 }
+export function holeCoverage(round, events, selected) {
+  const holes = new Map(), own = row => String(row.round_id) === String(round.id);
+  const key = (phase, number) => (phase || 'round') + ':' + number;
+  function ensure(phase, number, par, played) {
+    if (!isNumber(number) || number < 1) return null;
+    const id = key(phase, number);
+    if (!holes.has(id)) holes.set(id, {phase: phase || 'round', number, par: isNumber(par) ? par : null, played, count: 0, first: null});
+    const hole = holes.get(id);if (hole.par == null && isNumber(par)) hole.par = par;
+    return hole;
+  }
+  for (const hole of round.holes || []) ensure(hole.phase, hole.number, hole.par, hole.played);
+  for (const row of events.filter(own)) {
+    const hole = ensure(row.phase, row.hole, row.par);
+    if (!hole || !row.eligible) continue;
+    if (!hole.first || (isNumber(row.number) ? row.number : Infinity) < (isNumber(hole.first.number) ? hole.first.number : Infinity)) hole.first = row;
+  }
+  let unplaced = 0;
+  for (const row of selected.filter(own)) {
+    const hole = holes.get(key(row.phase, row.hole));if (hole) hole.count++;else unplaced++;
+  }
+  const rows = [...holes.values()].sort((a,b) => Number(a.phase === 'playoff') - Number(b.phase === 'playoff') || a.number - b.number);
+  return {holes: rows, matched: rows.filter(hole => hole.count > 0).length, total: rows.length, unplaced};
+}
 export function sortRows(rows, metricKey, direction = 'desc') {
   return [...rows].sort((a, b) => {
     const x = a.values[metricKey], y = b.values[metricKey];

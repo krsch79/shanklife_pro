@@ -35,7 +35,13 @@
         <label class="swing-check"><input type="checkbox" id="filter-rehits" checked>Ta med omslag</label>
       </div></details>
       <p class="swing-sample-note" id="selection-note" aria-live="polite"></p><p class="swing-warning" id="scope-warning" hidden>Utvalget inneholder lagdata eller ukjent lagstatus. Tallene beskriver registrerte slag, og er ikke nødvendigvis din individuelle svingstatistikk.</p>
+      <p class="swing-coverage-note" id="hole-coverage-note" aria-live="polite" hidden></p>
     </section>
+    <details class="sports-panel swing-hole-overview" id="round-hole-section" hidden>
+      <summary>Runden hull for hull</summary>
+      <p class="sports-help">Hullnummeret er banens nummer, ikke antall slag. Første registrerte kølle vises fra hele hullet; antall i utvalget følger filtrene over. Køllene hentes fra TrackMan.</p>
+      <div class="table-wrap swing-table-wrap"><table id="round-hole-table"><thead><tr><th scope="col">Hull nr.</th><th scope="col">Par</th><th scope="col">Første registrerte kølle</th><th scope="col">Antall i utvalget</th></tr></thead><tbody></tbody></table></div>
+    </details>
     <section id="swing-kpis" class="swing-kpis" aria-label="Nøkkeltall"></section>
     <section class="swing-chart-grid" aria-label="Diagrammer">
       <article class="sports-panel swing-chart-panel"><div class="swing-section-heading"><div><p class="eyebrow">FINN MØNSTRE</p><h3>Slag for slag.</h3></div></div>

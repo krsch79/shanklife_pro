@@ -196,6 +196,9 @@ def swing_dataset(user_id, round_id=None):
             continue
         team = card.get('isTeamScorecard')
         r = {'id': model.id, 'archive_id': archive.id, 'course': model.course_name, 'date': model.started_at.isoformat() if model.started_at else None, 'environment': model.environment, 'scope': 'team' if team is True else 'individual' if team is False else 'unknown', 'completed': bool(model.completed), 'events': 0, 'shots': 0}
+        r['holes'] = [{'phase': phase, 'number': hole.get('holeNumber'), 'par': hole.get('par'), 'played': hole.get('isPlayed')}
+                      for phase, holes in [('round', card.get('holes') or []), ('playoff', card.get('playOffHoles') or [])]
+                      for hole in holes if isinstance(hole, dict)]
         seen = set()
         for phase, hole_index, hole, index, raw in iter_shots(card):
             # Repeated IDs within one round are references, not extra swings.
@@ -222,7 +225,7 @@ def swing_dataset(user_id, round_id=None):
             if eligible:
                 physical_metrics.update(values.keys())
             contexts.update(context.keys())
-            events.append({'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': EVENT_LABELS.get(result, 'Uklassifisert hendelse'), 'eligible': eligible, 'values': values, 'context': context})
+            events.append({'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': EVENT_LABELS.get(result, 'Uklassifisert hendelse'), 'eligible': eligible, 'values': values, 'context': context})
             r['events'] += 1; r['shots'] += int(eligible)
         rounds.append(r)
     # Keep owned rounds without readable shot archives selectable. A deep link

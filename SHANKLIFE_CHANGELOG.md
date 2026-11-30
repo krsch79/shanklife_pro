@@ -1,5 +1,10 @@
 # Shanklife Pro Changelog
 
+## [2.1.9] - 2026-11-30
+
+- Gjør det tydelig hvor mange slag og hull et kølleutvalg faktisk dekker, slik at banens hullnummer ikke forveksles med antall slag.
+- Viser en hulloversikt for valgt TrackMan-runde med par, første registrerte kølle og antall treff i utvalget. Par følger også enkeltslag og CSV.
+
 ## [2.1.8] - 2026-11-30
 
 - Viser et lite TrackMan-varsel øverst for innloggede brukere som ennå ikke har koblet til kontoen sin, med snarvei til tilkoblingen.

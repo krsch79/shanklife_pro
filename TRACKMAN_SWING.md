@@ -17,6 +17,16 @@ woods, hybrids, irons, wedges and putter. Numbered clubs sort numerically; named
 wedges have conventional positions, without claiming measured loft or distance.
 Unrecognised club codes remain visible after the recognised families.
 
+A selected round shows matched events and distinct matched holes against all
+recorded hole metadata, plus a hole-by-hole view with nullable par, first
+recorded physical club for the whole hole, and current-filter event counts.
+Original course hole numbers are retained in shot tables and CSV, separately
+from shot count. First recorded club is not inferred from par/distance and is
+not claimed to be a tee shot if earlier data is missing. Gimme/AutoPutt/Drop never
+become a first physical club. Round and playoff phases remain separate; missing
+hole numbers are reported rather than silently assigned. Par is context, not a
+new swing measurement. This is read-only, without archive/projection rewrites.
+
 ## Source, ownership and read boundaries
 
 `services/trackman_swing.py` joins canonical `trackman_archives` scorecards to

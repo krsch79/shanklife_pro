@@ -75,3 +75,5 @@
 
 - TrackMan ScorecardShot includes Gimme/AutoPutt/Drop events that may contain non-null speed/measurement objects. Never infer a physical swing from measurement presence alone; use explicit shotResult classification, keep team/unknown ownership scope distinct, and retain source/actual/normalized identities. Speeds remain m/s in storage; show mph by default with km/h selection.
 - Only deduplicate TrackMan event IDs when nonempty: absent, null, empty and whitespace-only IDs must preserve separate shots. Keep numeric zero distinct from a missing identity and cover these cases together with repeated valid IDs.
+- A club-filtered TrackMan table retains the course's original hole numbers: a final row for hole18 does not mean18shots. Verify counts against the archived shot.club (including par3irons) before changing club mapping. Show per-round hole coverage with nullable par, and never infer or rewrite a club from par, distance or row position.
+- Sportsmodus renders eyebrow labels with CSS uppercase. Match their rendered text case-insensitively, or use textContent when checking the original string; do not treat text-transform as a source-data mismatch.

@@ -1,4 +1,4 @@
-import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs} from './trackman-swing-math.js?v=2.1.8';
+import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs, holeCoverage} from './trackman-swing-math.js?v=2.1.9';
 
 const root = document.querySelector('[data-swing-app]');
 if (root) boot();
@@ -144,9 +144,18 @@ function boot() {
     const metric=metricMap.get($('primary-metric').value);
     $('metric-description').textContent=metric?`${metric.description} Original enhet: ${metric.raw_unit||'forholdstall'}.`:'';
     $('comparison-metric').textContent=metric?metricLabel(metric):'Ingen målefelt';
-    drawKpis();drawScatter();drawTrend();drawComparison();drawShots();drawDictionary();
+    drawHoleCoverage();drawKpis();drawScatter();drawTrend();drawComparison();drawShots();drawDictionary();
     $('export-csv').disabled=!filtered.length;
     if(save)saveUrl();
+  }
+  function drawHoleCoverage() {
+    const round=roundMap.get(Number($('filter-round').value)),note=$('hole-coverage-note'),section=$('round-hole-section'),body=$('round-hole-table').tBodies[0];
+    body.replaceChildren();note.hidden=!round;section.hidden=!round;if(!round){note.textContent='';return;}
+    const coverage=holeCoverage(round,data.events,filtered),label=hole=>`${hole.number}${hole.phase==='playoff'?' · omspill':''}${hole.par!=null?` (par ${hole.par})`:''}`;
+    const absent=coverage.holes.filter(h=>h.count===0),club=$('filter-club').value;
+    const count=$('filter-view').value==='events'?'hendelser':'slag';
+    note.textContent=`${club?clubLabel(club)+': ':''}${filtered.length} ${count} på ${coverage.matched} av ${coverage.total} registrerte hull i runden.${absent.length?` Uten treff med disse filtrene: hull ${absent.map(label).join(', ')}.`:''}${coverage.unplaced?` ${coverage.unplaced} hendelser mangler hullnummer.`:''}`;
+    for(const hole of coverage.holes){const row=el('tr');row.append(el('td',`${hole.number}${hole.phase==='playoff'?' · omspill':''}`),el('td',hole.par??'—'),el('td',hole.first?clubLabel(hole.first.club):'Ikke registrert'),el('td',String(hole.count)));body.append(row);}
   }
   function drawKpis() {
     const keys=['measurement.carry','shot.total','measurement.clubSpeed','measurement.ballSpeed','measurement.spinRate','measurement.smashFactor','measurement.attackAngle','measurement.faceToPath'].filter(k=>metricMap.has(k));
@@ -223,16 +232,16 @@ function boot() {
   }
   function drawShots(){
     const table=$('shot-table');table.tHead.replaceChildren();table.tBodies[0].replaceChildren();const head=el('tr');
-    for(const name of ['Slag / runde','Hull','Kølle','Hendelse'])head.append(el('th',name));
+    for(const name of ['Slag / runde','Hull nr.','Par','Kølle','Hendelse'])head.append(el('th',name));
     for(const key of selectedColumns){const metric=metricMap.get(key),th=el('th');th.scope='col';th.setAttribute('aria-sort',sortKey===key?(sortDirection==='asc'?'ascending':'descending'):'none');th.append(button(metricLabel(metric)+(sortKey===key?(sortDirection==='asc'?' ↑':' ↓'):''),()=>{if(sortKey===key)sortDirection=sortDirection==='asc'?'desc':'asc';else{sortKey=key;sortDirection='desc';}page=0;drawShots();}));head.append(th);}
     table.tHead.append(head);const rows=sortKey?sortRows(filtered,sortKey,sortDirection):filtered;
     const pages=Math.max(1,Math.ceil(rows.length/25));page=Math.max(0,Math.min(page,pages-1));
-    for(const row of rows.slice(page*25,page*25+25)){const tr=el('tr'),first=el('td'),round=roundMap.get(row.round_id);first.append(button(`Slag ${row.number??'—'}${row.phase==='playoff'?' · Omspill':''}`,()=>openShot(row)),el('small',roundLabel(round)));tr.append(first,el('td',row.hole??'—'),el('td',clubLabel(row.club)));
+    for(const row of rows.slice(page*25,page*25+25)){const tr=el('tr'),first=el('td'),round=roundMap.get(row.round_id);first.append(button(`Slag ${row.number??'—'}${row.phase==='playoff'?' · Omspill':''}`,()=>openShot(row)),el('small',roundLabel(round)));tr.append(first,el('td',row.hole??'—'),el('td',row.par??'—'),el('td',clubLabel(row.club)));
       const event=el('td');event.append(el('span',row.event_label,row.eligible?'':'swing-event-badge'));tr.append(event);
       for(const key of selectedColumns){const metric=metricMap.get(key);tr.append(el('td',format(convert(row.values[key],metric,units),metric),'swing-number'));}
       table.tBodies[0].append(tr);
     }
-    if(!rows.length){const td=el('td','Ingen registrerte slag eller hendelser passer filtrene.');td.colSpan=4+selectedColumns.length;const tr=el('tr');tr.append(td);table.tBodies[0].append(tr);}
+    if(!rows.length){const td=el('td','Ingen registrerte slag eller hendelser passer filtrene.');td.colSpan=5+selectedColumns.length;const tr=el('tr');tr.append(td);table.tBodies[0].append(tr);}
     $('page-prev').disabled=page===0;$('page-next').disabled=page>=pages-1;
     $('page-label').textContent=rows.length?`${page*25+1}–${Math.min((page+1)*25,rows.length)} av ${rows.length}`:'0 treff';
   }
@@ -252,7 +261,7 @@ function boot() {
   function readable(value){if(value&&typeof value==='object'&&value.open_detail)return `${value.items} verdier · se originalfelt`;return typeof value==='object'?JSON.stringify(value):String(value);}
   async function openShot(row){
     const dialog=$('shot-dialog'),sequence=++detailSequence,round=roundMap.get(row.round_id);
-    $('detail-eyebrow').textContent=roundLabel(round);$('detail-title').textContent=`${clubLabel(row.club)} · hull ${row.hole??'—'} · slag ${row.number??'—'}`;
+    $('detail-eyebrow').textContent=roundLabel(round)+(row.par!=null?` · par ${row.par}`:'');$('detail-title').textContent=`${clubLabel(row.club)} · hull ${row.hole??'—'} · slag ${row.number??'—'}`;
     const content=$('detail-content');content.replaceChildren();
     if(!row.eligible)content.append(el('p',`${row.event_label}: Dette er en registrert hendelse og brukes ikke som en fysisk sving i diagrammer eller snitt.`,'swing-warning'));
     const groups=grouped(Object.entries(row.values).map(([key,value])=>({metric:metricMap.get(key),value})),item=>item.metric.group);
@@ -271,9 +280,9 @@ function boot() {
   }
   function exportCsv(){
     const columns=data.metrics,contextKeys=data.context_fields.map(f=>f.key);
-    const headers=['Runde','Dato','Bane','Hull','Slag','Kølle','Hendelse','Brukt som fysisk slag',...columns.map(m=>`${metricLabel(m)} [${m.key}]`),...contextKeys.map(k=>'Kontekst: '+k)];
+    const headers=['Runde','Dato','Bane','Hull nr.','Par','Slag','Kølle','Hendelse','Brukt som fysisk slag',...columns.map(m=>`${metricLabel(m)} [${m.key}]`),...contextKeys.map(k=>'Kontekst: '+k)];
     const lines=[headers.map(csvCell).join(';')];
-    for(const row of filtered){const round=roundMap.get(row.round_id);const values=[round.id,round.date??'',round.course,row.hole,row.number,clubLabel(row.club),row.event_label,row.eligible?'Ja':'Nei',...columns.map(metric=>convert(row.values[metric.key],metric,units)),...contextKeys.map(k=>row.context[k])];lines.push(values.map(csvCell).join(';'));}
+    for(const row of filtered){const round=roundMap.get(row.round_id);const values=[round.id,round.date??'',round.course,row.hole,row.par,row.number,clubLabel(row.club),row.event_label,row.eligible?'Ja':'Nei',...columns.map(metric=>convert(row.values[metric.key],metric,units)),...contextKeys.map(k=>row.context[k])];lines.push(values.map(csvCell).join(';'));}
     const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),link=el('a');link.href=URL.createObjectURL(blob);link.download='trackman-svingdata.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   }
 }

@@ -94,6 +94,26 @@ class SwingRouteTests(unittest.TestCase):
             self.assertEqual(context, old['context'])
         self.assertEqual(response.headers['Cache-Control'], 'private, no-store')
 
+    def test_driver_selection_preserves_par_three_irons_and_hole_numbers(self):
+        card = scorecard(numberOfHolesToPlay=18, grossScore=72)
+        template = card['holes'][0]
+        card['holes'] = []
+        for number in range(1, 19):
+            club = '7Iron' if number in (8, 11) else 'Driver'
+            card['holes'].append({**template, 'holeNumber': number, 'par': None if number == 18 else 3 if number in (1, 8, 11) else 4,
+                'shots': [{'id': str(number), 'shotNumber': 1, 'club': club, 'shotResult': 'NormalShot', 'measurement': {'spinRate': 3000}},
+                          {'id': 'gimme-'+str(number), 'shotNumber': 2, 'club': 'Putter', 'shotResult': 'Gimme'}]})
+        self.seed_card(**card)
+        data = self.client.get('/me/trackman/swing/data').json
+        drivers = [row for row in data['events'] if row['eligible'] and row['club'] == 'Driver']
+        self.assertEqual(len(drivers), 16)
+        self.assertEqual([row['hole'] for row in drivers], [n for n in range(1, 19) if n not in (8, 11)])
+        self.assertEqual([(row['hole'], row['club'], row['par']) for row in data['events'] if row['eligible'] and row['hole'] in (8, 11)], [(8, '7Iron', 3), (11, '7Iron', 3)])
+        self.assertEqual(drivers[0]['par'], 3)  # Par alone never overrides a recorded club.
+        self.assertIsNone(drivers[-1]['par'])
+        self.assertEqual(len(data['rounds'][0]['holes']), 18)
+        self.assertIsNone(data['rounds'][0]['holes'][-1]['par'])
+
     def test_endpoints_are_owner_scoped_and_cannot_request_other_round_or_shot(self):
         self.dataset()
         self.seed_card(owner=self.other, id='foreign-private-round')
