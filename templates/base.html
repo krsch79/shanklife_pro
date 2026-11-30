@@ -21,7 +21,7 @@
     {% set current_area = 'home' %}
     {% if (endpoint.startswith('starttider.') or endpoint == 'balletour.ai_booking_history_detail') %}{% set current_area = 'starttider' %}
     {% elif endpoint.startswith('balletour.') or endpoint.startswith('series.') or endpoint == 'main.sports_tour' %}{% set current_area = 'tour' %}
-    {% elif endpoint.startswith('stats.') or endpoint == 'main.sports_insight' %}{% set current_area = 'insight' %}
+    {% elif endpoint.startswith('stats.') or endpoint == 'trackman.swing' or endpoint == 'main.sports_insight' %}{% set current_area = 'insight' %}
     {% elif endpoint.startswith('rounds.') or endpoint in ['profile.my_rounds', 'main.sports_rounds', 'main.sports_start'] %}{% set current_area = 'rounds' %}
     {% elif endpoint.startswith('profile.') or endpoint.startswith('trackman.') or endpoint.startswith('admin.') or endpoint == 'auth.change_password' %}{% set current_area = 'profile' %}{% endif %}
     <a class="sports-skip" href="#main-content">Til innholdet</a>

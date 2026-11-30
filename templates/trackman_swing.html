@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Svingdata – TrackMan – Shanklife{% endblock %}
+{% block head_extra %}{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='trackman-swing.css', v=app_version) }}">
+<script type="module" src="{{ url_for('static', filename='trackman-swing.js', v=app_version) }}"></script>
+{% endblock %}
+{% block content %}
+<div class="swing-page" data-swing-app data-url="{{ url_for('trackman.swing_data', compact=1) }}" data-detail-base="{{ url_for('trackman.swing') }}/shot/" data-archive-base="{{ url_for('trackman.index') }}archive/">
+  <header class="swing-hero">
+    <div><p class="eyebrow">TRACKMAN / SVINGDATA</p><h2>Se hva som ligger<br>bak slagene dine.</h2><p>Utforsk køllene, finn mønstre og gå helt ned på enkeltslaget.</p></div>
+    <div class="swing-hero-meta"><span class="swing-private">Kun dine data</span><strong id="archive-summary">Leser slagarkivet …</strong><a href="{{ url_for('trackman.index') }}">TrackMan-arkiv og datadekning →</a></div>
+  </header>
+  <div id="swing-status" class="swing-status" role="status" aria-live="polite">Henter dine registrerte slag …</div>
+  <button type="button" class="button secondary" id="swing-retry" hidden>Prøv igjen</button>
+  <noscript><p>Slå på JavaScript for å bruke diagrammer og filtre. Originaldata finnes i TrackMan-arkivet.</p></noscript>
+  <div id="swing-content" hidden>
+    <section class="sports-panel swing-filters" aria-label="Filtrer svingdata">
+      <div class="swing-section-heading"><div><p class="eyebrow">VELG GRUNNLAG</p><h3>Fra alle runder til ett slag.</h3></div><button type="button" class="swing-text-button" id="reset-filters">Nullstill filtre</button></div>
+      <div class="swing-filter-grid">
+        <label class="swing-wide">Runde<select id="filter-round"><option value="">Alle TrackMan-runder</option></select></label>
+        <label>Kølle<select id="filter-club"><option value="">Alle køller</option></select></label>
+        <label>Slagtype<select id="filter-kind"><option value="no-putter">Uten putter</option><option value="putter">Kun putter</option><option value="all">Alle køller</option></select></label>
+        <label>Hastighet<select id="speed-unit"><option value="mph">mph</option><option value="kmh">km/t</option></select></label>
+        <label>Lengde<select id="distance-unit"><option value="m">Meter</option><option value="yd">Yards</option></select></label>
+      </div>
+      <details class="swing-extra-filters"><summary>Flere filtre</summary><div class="swing-filter-grid">
+        <label>Fra dato<input type="date" id="filter-from"></label><label>Til dato<input type="date" id="filter-to"></label>
+        <label>Miljø<select id="filter-environment"><option value="">Alle miljøer</option><option value="simulator">Simulator</option><option value="outdoor">Utendørs</option><option value="unknown">Ukjent miljø</option></select></label>
+        <label>Rundegrunnlag<select id="filter-scope"><option value="individual">Individuelle runder</option><option value="team">Kun lagrunder</option><option value="all">Alle rundedata</option><option value="unknown">Ukjent lagstatus</option></select></label>
+        <label>Hull<select id="filter-hole"><option value="">Alle hull</option></select></label>
+        <label>Startleie<select id="filter-lie"><option value="">Alle leier</option></select></label>
+        <label>Visning<select id="filter-view"><option value="shots">Fysiske slag</option><option value="events">Alle registrerte hendelser</option></select></label>
+        <label>Hendelse<select id="filter-result"><option value="">Alle hendelser</option></select></label>
+        <label>Carry minst <span id="carry-unit">m</span><input type="number" id="filter-carry" min="0" step="any" placeholder="Ingen grense"></label>
+        <label class="swing-check"><input type="checkbox" id="filter-rehits" checked>Ta med omslag</label>
+      </div></details>
+      <p class="swing-sample-note" id="selection-note" aria-live="polite"></p><p class="swing-warning" id="scope-warning" hidden>Utvalget inneholder lagdata eller ukjent lagstatus. Tallene beskriver registrerte slag, og er ikke nødvendigvis din individuelle svingstatistikk.</p>
+    </section>
+    <section id="swing-kpis" class="swing-kpis" aria-label="Nøkkeltall"></section>
+    <section class="swing-chart-grid" aria-label="Diagrammer">
+      <article class="sports-panel swing-chart-panel"><div class="swing-section-heading"><div><p class="eyebrow">FINN MØNSTRE</p><h3>Slag for slag.</h3></div></div>
+        <div class="swing-presets" aria-label="Diagramvalg"><button type="button" data-preset="dispersion">Lengdespredning</button><button type="button" data-preset="impact">Treff i flaten</button><button type="button" data-preset="speed">Fart og lengde</button><button type="button" data-preset="delivery">Kølleleveranse</button></div>
+        <div class="swing-axis-controls"><label>Vannrett akse<select id="chart-x"></select></label><label>Loddrett akse<select id="chart-y"></select></label></div>
+        <div class="swing-chart-wrap" id="scatter-wrap"><svg id="scatter-chart" viewBox="0 0 760 380" role="img" aria-label="Punktdiagram over valgte slag"></svg><div id="chart-tooltip" class="swing-tooltip" hidden></div></div>
+        <p class="sports-help" id="scatter-note"></p><p class="sports-help">Trykk på et punkt for enkeltslaget. Sammenheng mellom felt er ikke det samme som årsak.</p>
+      </article>
+      <article class="sports-panel swing-chart-panel"><p class="eyebrow">FØLG UTVIKLINGEN</p><h3>Runde for runde.</h3>
+        <label>Målefelt<select id="primary-metric"></select></label><p class="swing-metric-description" id="metric-description"></p>
+        <div class="swing-chart-wrap"><svg id="trend-chart" viewBox="0 0 760 380" role="img" aria-label="Utvikling i valgt målefelt per runde"></svg></div>
+        <p class="sports-help" id="trend-note"></p><p class="sports-help">Snitt og ett standardavvik per runde. Standardavvik beskriver spredningen blant slagene, ikke sikkerheten i snittet.</p>
+      </article>
+    </section>
+    <section class="sports-panel"><div class="swing-section-heading"><div><p class="eyebrow">SAMMENLIGN UTVALGET</p><h3>Hvor er forskjellene?</h3></div><label>Grupper etter<select id="group-by"><option value="club">Kølle</option><option value="round">Runde</option></select></label></div>
+      <p class="sports-help">Valgt målefelt: <strong id="comparison-metric"></strong>. Trykk på en kølle eller runde for å avgrense.</p>
+      <div class="table-wrap swing-table-wrap"><table id="comparison-table"><thead><tr><th scope="col">Gruppe</th><th scope="col">Slag med verdi</th><th scope="col">Snitt</th><th scope="col">Median</th><th scope="col">Standardavvik</th><th scope="col">Min–maks</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section class="sports-panel"><div class="swing-section-heading"><div><p class="eyebrow">GÅ HELT NED I DATAENE</p><h3>Enkeltslag.</h3></div><button type="button" class="button secondary" id="export-csv">Last ned utvalget · CSV</button></div>
+      <details class="swing-column-picker"><summary>Velg kolonner</summary><div id="column-options"></div></details>
+      <p class="sports-help">Gimmies, automatiske putter, drop og uklassifiserte hendelser brukes ikke som svinger, selv om de inneholder måleverdier. De kan undersøkes via «Alle registrerte hendelser».</p>
+      <p class="sports-help">Sveip vannrett for flere kolonner. CSV inneholder alle målefelt i utvalget med de valgte visningsenhetene.</p><div class="table-wrap swing-table-wrap"><table id="shot-table"><thead></thead><tbody></tbody></table></div>
+      <div class="swing-pagination"><button type="button" class="button secondary" id="page-prev">Forrige</button><span id="page-label" aria-live="polite"></span><button type="button" class="button secondary" id="page-next">Neste</button></div>
+    </section>
+    <details class="sports-panel swing-dictionary"><summary><span>Alle målefelt og datadekning</span><small id="field-count"></small></summary>
+      <p class="sports-help">Bare felt med registrerte verdier er med. Hvert snitt bruker slagene som har akkurat den målingen; manglende data blir aldri null. Målefelt, actual-varianter, scorekortets slaglengder og eventuelle normaliserte felt holdes adskilt.</p>
+      <label>Søk i feltene<input type="text" id="field-search" placeholder="Spinn, hastighet, treffpunkt …"></label><label class="swing-check"><input type="checkbox" id="show-context">Vis også tidspunkt og posisjonsfelt</label><div id="field-directory" class="swing-field-directory"></div>
+    </details>
+  </div>
+  <dialog id="shot-dialog" class="swing-dialog"><div class="swing-dialog-head"><div><p class="eyebrow" id="detail-eyebrow"></p><h3 id="detail-title"></h3></div><button type="button" id="close-detail" aria-label="Lukk enkeltslag">×</button></div><div id="detail-content"></div><div id="detail-raw-status" role="status"></div><details><summary>Alle originale felt på hendelsen</summary><pre id="detail-raw"></pre></details><a id="detail-archive" class="button secondary">Rundens originaldata</a></dialog>
+</div>
+{% endblock %}

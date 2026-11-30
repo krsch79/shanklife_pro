@@ -1,0 +1,144 @@
+# TrackMan swing explorer (2.1.7)
+
+## Purpose and entry points
+
+`/me/trackman/swing` explores the signed-in user's archived CoursePlay rounds.
+Links are provided under Insights, the TrackMan archive and each round/scorecard
+hole. A `round_id` or `hole` query parameter opens a focused view. It works with
+retained archives even after disconnecting TrackMan. It never initiates a sync.
+
+The page offers club/round/date/hole/lie/environment/event filters, user-selected
+scatter axes and presets, per-round trends, weighted per-shot comparisons,
+searchable definitions/coverage, column selection, sorting/pagination, full
+individual event inspection and local CSV download. Speed defaults to **mph**;
+km/h is selectable. Distances can be metres or yards.
+
+## Source, ownership and read boundaries
+
+`services/trackman_swing.py` joins canonical `trackman_archives` scorecards to
+`trackman_rounds` on **both user ID and remote ID**. Only the current user's
+CoursePlay records enter the explorer. Neither accounts/credentials nor other
+users' archives are queried. Practice/small-game cards are not golf rounds.
+All GET, data and detail routes require the existing shared login and app grant;
+foreign rounds/events return 404. The TrackMan blueprint supplies
+`Cache-Control: private, no-store`. No private JSON enters the service-worker
+cache, persistent browser storage or server-wide caches. All source data is
+read-only, with no migrations, new tables or archive/projection rewrites.
+
+- `/me/trackman/swing/data`: readable owner-scoped records; optional `round_id`.
+- `?compact=1`: the same records with repeated field names dictionary-encoded
+  as `columns-v1`. The browser expands these without rounding or imputing nulls.
+- `/me/trackman/swing/shot/<round_id>/<key>`: lazy original populated event
+  fields, including long arrays, scoped again to the owning user and round.
+  Event keys include the raw event's position/ID, so obsolete keys return 404.
+
+Large arrays are counted rather than sent for every shot. The individual detail
+GET retains their complete values. Other-player scorecard references are stripped
+recursively, including on detail reads. Unknown populated scalar measurement
+fields are discovered dynamically and exposed as **raw values with unknown
+units**, not assigned a guessed unit or physiological interpretation. Boolean,
+text, position and timing context stays inspectable without being averaged as
+swing measurements. Zero and false are real values, distinct from absent/null.
+
+## What is a swing sample?
+
+A `ScorecardShot` is not always a physical swing. Actual archived `shotResult`
+values include `NormalShot`, `HoleOut`, `Rehit`, `Gimme`, `AutoPutt` and `Drop`.
+Assigned events can themselves contain non-null speeds and other measurements.
+
+Only **NormalShot, HoleOut and Rehit** are eligible for swing statistics. Omslag
+(Rehit) can be excluded explicitly. Gimme/AutoPutt/Drop/unknown event types remain
+inspectable via All recorded events, but never enter scatter plots, trends or
+averages. A physical event missing a particular measurement counts as an event,
+not as a zero-valued measurement. Putter swings can be selected separately; these
+are recorded putter events, not the scorecard's putt/gimme totals.
+
+Team and unknown team-status rounds are excluded from the initial individual
+selection. Explicit team/all selections are labelled as recorded team/unknown
+data, not claimed to be the current person's individual swings. Unknown bay
+kinds are labelled unknown, never assumed outdoor. Partially played rounds,
+recorded shots on unfinished holes and playoff shots stay available. Repeated
+nonempty event IDs within a round are counted once; missing IDs never collapse
+independent swings. Omitted duplicate count is included in dataset totals.
+
+## Metric semantics and units
+
+The metric registry is in `services/trackman_swing.py`. Labels/descriptions are
+short Norwegian explanations of TrackMan's own parameter definitions; it contains
+no benchmarks or automated coaching claims. Every metric keeps its source key,
+original unit and definition link. Distinct sources are never silently merged:
+
+- `shot.total` is the distance on the scorecard event itself.
+- `measurement.total`, `measurement.totalActual`, `carry`, `carryActual`, side
+  and curve variants are separate fields. Carry in the main definition refers
+  to landing at launch elevation; actual variants retain separate identities.
+- A `normalizedMeasurement` object, if returned, has its own prefixed metrics.
+  The current flat `measurement` object is **not labelled normalized** merely
+  because the portal sometimes displays normalized distances.
+
+The account's speed fields are m/s (confirmed during account mapping and by the
+user). Conversion at display/export only: mph = m/s × 3600/1609.344; km/h = m/s ×
+3.6. Distances use metres; yards = m/0.9144. Face-impact offsets are stored in m
+and displayed in mm; low-point offsets use cm. Angles remain degrees, spin rpm,
+flight times seconds, and smash factor dimensionless. Units not verified for a
+field remain unknown/raw. Original event detail retains original units.
+
+Signed angles/offsets retain TrackMan's signs. No handedness is guessed; no
+left/right-handed draw/fade or open/closed diagnostic is inferred from a sign.
+Simulator world/image coordinates are context, not pooled landing dispersion or
+personal GPS tracks. Scatter dispersion uses the actual chosen measurement axes.
+
+Each mean/median/std/min/max uses only finite numeric values of that exact field.
+Numeric strings, booleans and nonfinite values are not numerical samples. All
+rounds are pooled **per shot**, never by averaging round averages. Population
+standard deviation describes the observed spread, not a confidence interval.
+Trend points each show a round's mean and one standard deviation. Correlations
+use only paired available fields, require at least three observations and
+nonzero variance, and imply no causation. No outliers are silently removed.
+
+CSV includes the filtered event selection, all discovered metrics in selected
+presentation units, event eligibility and context. It uses UTF-8 BOM, semicolons
+and decimal commas for Norwegian spreadsheet import. Strings that could be
+spreadsheet formulae are quoted/escaped with a safe leading apostrophe; numeric
+negatives stay numeric. Long arrays are available through original event/archive
+reads. Downloads are generated locally, without upload or external telemetry.
+
+## Primary references, checked 2026-11-30
+
+- [TrackMan parameter definitions](https://support.trackmangolf.com/hc/en-us/articles/5089892383515-Practice-Trackman-Data-Parameter-Definitions)
+- [Carry and launch elevation](https://support.trackmangolf.com/hc/en-us/articles/39726543090971-Parameters-Carry-Tee-to-Green)
+- [Club speed](https://support.trackmangolf.com/hc/en-us/articles/39724348308891-Parameters-Club-Speed-Tee-to-Green)
+- [Spin rate](https://support.trackmangolf.com/hc/en-us/articles/39726491252251-Parameters-Spin-Rate-Tee-to-Green)
+- [Face to path](https://support.trackmangolf.com/hc/en-us/articles/39724525751707-Parameters-Face-to-Path-Tee-to-Green)
+- [Impact height](https://support.trackmangolf.com/hc/en-us/articles/39724519074843-Parameters-Impact-Height-Tee-to-Green)
+- [Low point](https://support.trackmangolf.com/hc/en-us/articles/39724600685339-Parameters-Low-Point-Distance-Tee-to-Green)
+- [Spin axis](https://support.trackmangolf.com/hc/en-us/articles/39726408967323-Parameters-Spin-Axis-Tee-to-Green)
+- [D-plane tilt](https://support.trackmangolf.com/hc/en-us/articles/39726207070875-Parameters-D-Plane-Tilt-Tee-to-Green)
+- [Portal normalization differs from raw measurements](https://support.trackmangolf.com/hc/en-us/articles/29414570963868-Portal-Player-How-to-De-Normalise-Dynamic-Reports)
+
+The live authenticated `ShotMeasurement` schema was also inspected read-only.
+Its generic impact-height description conflicts with the specialist help page;
+the specialist face-centre definition above is used. Missing schema values are
+not manufactured, and the raw source keys remain visible for audit.
+
+## Validation and release
+
+Use a fresh Python 3.11 environment, pytest and the existing security fixture
+plugin (see TRACKMAN.md). Run the full Python suite and
+`node tests/trackman_swing_math.mjs` using the configured bundled Node runtime.
+Boundary tests cover ownership, empty/partial data, assigned-event exclusion,
+source identity, zero/false/nonfinite values, lazy arrays, compact transport,
+no data writes and exact versioned transitive service-worker assets.
+
+Browser QA must exercise desktop and iPhone portrait/landscape, filtering,
+round/hole deep links, speed/distance switching, sorting/pagination, empty
+results, detail/modal, field dictionary, CSV and both account sessions. Use an
+isolated local fixture with no real credentials; never put its golf data,
+sessions or database in Git. Reload/restart after template edits before QA.
+Browser emulation does not prove physical iPhone/native WebView behaviour.
+
+Code-only release: no database backup/migration. Retain a source rollback, use
+both per-app maintenance markers from TRACKMAN.md, keep existing service isolation,
+verify user-file read ACLs, health and exact committed production blobs, push the
+release and verify the deployment email. Do not run the legacy /tmp-runtime deploy
+flow or alter the global security-maintenance marker.

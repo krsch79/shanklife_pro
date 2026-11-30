@@ -218,3 +218,40 @@ def export():
             yield '{"category":' + json.dumps(row.category) + ',"remote_id":' + json.dumps(row.remote_id) + ',"fetched_at":' + json.dumps(row.fetched_at.isoformat()) + ',"data":' + row.payload + '}'
         yield "]}"
     return Response(generate(), mimetype="application/json", headers={"Content-Disposition": 'attachment; filename="trackman-arkiv.json"', "Cache-Control": "private, no-store"})
+
+
+def _swing_requested_round():
+    value = request.args.get("round_id", "").strip()
+    if not value:
+        return None
+    if not value.isascii() or not value.isdecimal() or len(value) > 19 or not 0 < int(value) <= 9223372036854775807:
+        abort(400)
+    return TrackManRound.query.filter_by(user_id=g.current_user.id, id=int(value)).first_or_404()
+
+
+@trackman_bp.route("/swing")
+@login_required
+def swing():
+    selected = _swing_requested_round()
+    return render_template("trackman_swing.html", selected_round=selected)
+
+
+@trackman_bp.route("/swing/data")
+@login_required
+def swing_data():
+    from services.trackman_swing import swing_dataset, pack_dataset
+    selected = _swing_requested_round()
+    data = swing_dataset(g.current_user.id, selected.id if selected else None)
+    return jsonify(pack_dataset(data) if request.args.get('compact') == '1' else data)
+
+
+@trackman_bp.route("/swing/shot/<int:round_id>/<key>")
+@login_required
+def swing_shot(round_id, key):
+    from services.trackman_swing import swing_shot_detail
+    if round_id > 9223372036854775807 or len(key) != 24 or any(c not in "0123456789abcdef" for c in key):
+        abort(404)
+    result = swing_shot_detail(g.current_user.id, round_id, key)
+    if result is None:
+        abort(404)
+    return jsonify(result)

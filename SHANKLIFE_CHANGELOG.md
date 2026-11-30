@@ -1,5 +1,12 @@
 # Shanklife Pro Changelog
 
+## [2.1.7] - 2026-11-30
+
+- Ny avansert visning av TrackMan-svingdata, samlet og per runde, med filtre for kølle, dato, hull, leie og miljø.
+- Utforsk alle målefelt med verdier gjennom spredningsdiagrammer, rundetrender, sammenligninger, enkeltslag og feltforklaringer med datadekning.
+- Vis hastighet i mph som standard eller bytt til km/t. Lengde kan vises i meter eller yards, og filtrerte data kan lastes ned som CSV.
+- Holder gimmies, automatisk putting og drop utenfor svingstatistikken. Lagdata, omslag og manglende målinger er tydelig skilt ut.
+
 ## [2.1.6] - 2026-11-28
 
 - Sikrer at vedlikeholdssiden vises på begge adresser også med isolert serverdrift.

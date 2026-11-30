@@ -176,3 +176,9 @@ local marker even when its configured maintenance path is the global security
 marker. Remove only the per-app deployment markers after runtime verification;
 never create/remove `/etc/shanklife/webapps-maintenance` as an incidental app
 deploy action. Back up both nginx vhosts before changing either.
+
+## Swing explorer
+
+The owner-scoped advanced round/shot explorer, metric definitions, original units,
+physical-event classification, local CSV and validation/release workflow are
+documented in [TRACKMAN_SWING.md](TRACKMAN_SWING.md).

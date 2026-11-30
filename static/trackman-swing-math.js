@@ -1,0 +1,79 @@
+/* Pure calculations over finite, paired observations. Original SI data is immutable. */
+export const isNumber = v => typeof v === 'number' && Number.isFinite(v);
+export function unpackDataset(data) {
+  if (data.encoding !== 'columns-v1') return data;
+  const expand = (values, fields) => Object.fromEntries(fields.flatMap((field,index) => values[index] != null ? [[field.key,values[index]]] : []));
+  return {...data, events: data.events.map(row => ({...row, values:expand(row.values,data.metrics), context:expand(row.context,data.context_fields)}))};
+}
+export function quantile(sorted, p) {
+  if (!sorted.length) return null;
+  const position = (sorted.length - 1) * p, low = Math.floor(position), fraction = position - low;
+  return sorted[low] + ((sorted[low + 1] ?? sorted[low]) - sorted[low]) * fraction;
+}
+export function summary(values) {
+  const samples = values.filter(isNumber).sort((a, b) => a - b), n = samples.length;
+  if (!n) return {n: 0, mean: null, median: null, sd: null, min: null, max: null, q1: null, q3: null};
+  const mean = samples.reduce((a, b) => a + b, 0) / n;
+  return {n, mean, median: quantile(samples, .5), sd: Math.sqrt(samples.reduce((a, b) => a + (b - mean) ** 2, 0) / n), min: samples[0], max: samples[n - 1], q1: quantile(samples, .25), q3: quantile(samples, .75)};
+}
+export function convert(value, metric, units) {
+  if (!isNumber(value)) return null;
+  const factor = metric.unit === 'speed' ? (units.speed === 'kmh' ? 3.6 : 3600 / 1609.344)
+    : metric.unit === 'distance' ? (units.distance === 'yd' ? 1 / .9144 : 1)
+    : metric.unit === 'mm' ? 1000 : metric.unit === 'cm' ? 100 : 1;
+  return value * factor;
+}
+export function unitLabel(metric, units) {
+  return {speed: units.speed === 'kmh' ? 'km/t' : 'mph', distance: units.distance === 'yd' ? 'yd' : 'm', mm: 'mm', cm: 'cm', angle: '°', spin: 'rpm', time: 's', ratio: '', count: '', unknown: 'rå verdi'}[metric.unit] ?? 'rå verdi';
+}
+export function paired(rows, xKey, yKey) {
+  return rows.filter(r => isNumber(r.values[xKey]) && isNumber(r.values[yKey]));
+}
+export function correlation(rows, xKey, yKey) {
+  const samples = paired(rows, xKey, yKey);
+  if (samples.length < 3) return null;
+  const xMean = summary(samples.map(r => r.values[xKey])).mean, yMean = summary(samples.map(r => r.values[yKey])).mean;
+  let sum = 0, xVar = 0, yVar = 0;
+  for (const row of samples) {const x = row.values[xKey] - xMean, y = row.values[yKey] - yMean; sum += x * y; xVar += x * x; yVar += y * y;}
+  return xVar && yVar ? Math.max(-1, Math.min(1, sum / Math.sqrt(xVar * yVar))) : null;
+}
+export function filterRows(events, roundMap, filters) {
+  return events.filter(row => {
+    const round = roundMap.get(row.round_id); if (!round) return false;
+    if (filters.round && String(row.round_id) !== filters.round) return false;
+    if (filters.club && row.club !== filters.club) return false;
+    if (filters.environment && round.environment !== filters.environment) return false;
+    if (filters.scope !== 'all' && round.scope !== filters.scope) return false;
+    if (filters.view !== 'events' && !row.eligible) return false;
+    if (filters.kind === 'no-putter' && row.club === 'Putter') return false;
+    if (filters.kind === 'putter' && row.club !== 'Putter') return false;
+    if (filters.hole && String(row.hole) !== filters.hole) return false;
+    if (filters.lie && row.lie !== filters.lie) return false;
+    if (filters.result && row.result !== filters.result) return false;
+    if (!filters.rehits && row.result === 'Rehit') return false;
+    const date = round.date?.slice(0, 10);
+    if ((filters.from || filters.to) && !date) return false;
+    if (filters.from && date < filters.from) return false;
+    if (filters.to && date > filters.to) return false;
+    if (isNumber(filters.minCarry) && (!isNumber(row.values['measurement.carry']) || row.values['measurement.carry'] < filters.minCarry)) return false;
+    return true;
+  });
+}
+export function grouped(rows, key) {
+  const groups = new Map();
+  for (const row of rows) {const id = key(row); if (!groups.has(id)) groups.set(id, []); groups.get(id).push(row);}
+  return groups;
+}
+export function sortRows(rows, metricKey, direction = 'desc') {
+  return [...rows].sort((a, b) => {
+    const x = a.values[metricKey], y = b.values[metricKey];
+    if (!isNumber(x)) return !isNumber(y) ? 0 : 1;
+    if (!isNumber(y)) return -1;
+    return (x - y) * (direction === 'asc' ? 1 : -1);
+  });
+}
+export function csvCell(value) {
+  let text = value == null ? '' : typeof value === 'number' ? String(value).replace('.', ',') : typeof value === 'object' ? JSON.stringify(value) : String(value);
+  if (typeof value !== 'number' && /^[\s]*[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"', '""') + '"';
+}

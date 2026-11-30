@@ -72,3 +72,6 @@
 - Before deploying into a Git worktree whose index predates a file-based release, compare every current file against the committed GitHub release blobs. If all match, preserve that deployed source baseline; never merge over unknown local edits. Do not reinstall the legacy cron or /tmp runtime when deploying to isolated sl-pro/Gunicorn services.
 
 - Before release maintenance, resolve SHANKLIFE_MAINTENANCE_FILE from the service environment and test nginx flag visibility as www-data. With UID isolation, keep the proxy marker at /run/shanklife-pro-maintenance.lock outside private instance/, alongside the app-local flag; verify static 503 on both hosts before modifying app source. Do not repurpose the global security marker.
+
+- TrackMan ScorecardShot includes Gimme/AutoPutt/Drop events that may contain non-null speed/measurement objects. Never infer a physical swing from measurement presence alone; use explicit shotResult classification, keep team/unknown ownership scope distinct, and retain source/actual/normalized identities. Speeds remain m/s in storage; show mph by default with km/h selection.
+- Only deduplicate TrackMan event IDs when nonempty: absent, null, empty and whitespace-only IDs must preserve separate shots. Keep numeric zero distinct from a missing identity and cover these cases together with repeated valid IDs.
