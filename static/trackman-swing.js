@@ -1,4 +1,4 @@
-import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs, holeCoverage} from './trackman-swing-math.js?v=2.1.9';
+import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs, holeCoverage} from './trackman-swing-math.js?v=2.1.10';
 
 const root = document.querySelector('[data-swing-app]');
 if (root) boot();

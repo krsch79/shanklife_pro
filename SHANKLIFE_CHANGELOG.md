@@ -1,5 +1,11 @@
 # Shanklife Pro Changelog
 
+## [2.1.10] - 2026-11-30
+
+- Rydder historiske TrackMan-feilsvar uten å fjerne gjeldende runder, svingdata, treningsøkter eller andre brukerdata. Unike historiske golfverdier bevares separat.
+- Erstatter gjentatte store feilsvarkopier med små, avgrensede feillogger og beholder tidligere kjente målinger ved ufullstendige svar.
+- Henter mindre intern hendelseslogg og banekontekst. Uendrede rundekort kan gjenbrukes når TrackMan oppgir samme endringsstempel, med ukentlig full kontroll og full oppdatering ved manuell synk.
+
 ## [2.1.9] - 2026-11-30
 
 - Gjør det tydelig hvor mange slag og hull et kølleutvalg faktisk dekker, slik at banens hullnummer ikke forveksles med antall slag.

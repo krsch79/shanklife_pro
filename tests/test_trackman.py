@@ -449,7 +449,7 @@ class TrackManIntegrationTests(unittest.TestCase):
             self.assertEqual(context["dataset"]["scored_holes"], 0)
             self.assertTrue(context["trackman_own_rounds"][0]["team"])
 
-    def test_partial_read_preserves_known_data_and_exact_original(self):
+    def test_partial_read_preserves_known_data_and_bounded_diagnostic(self):
         from services.trackman_sync import archive_read
         from services.trackman_models import TrackManArchive, TrackManRound
         from services.trackman_rounds import save_scorecard
@@ -463,7 +463,11 @@ class TrackManIntegrationTests(unittest.TestCase):
             self.assertEqual(len(merged["holes"]), 9)
             self.assertTrue(TrackManRound.query.filter_by(user_id=self.owner).one().completed)
             observation = TrackManArchive.query.filter_by(user_id=self.owner, category="partial_responses").one()
-            self.assertIsNone(json.loads(observation.payload)["data"]["holes"])
+            diagnostic = json.loads(observation.payload)
+            self.assertEqual(diagnostic['format'], 'trackman-diagnostic-v2')
+            self.assertEqual(diagnostic['errors'], ['node.holes'])
+            self.assertFalse(diagnostic['body_retained'])
+            self.assertNotIn('data', diagnostic)
             new = scorecard(); new["holes"] = new["holes"][:8]; new["holes"][0]["putts"] = None
             merged = archive_read(self.owner, "scorecards", "own-card", new, client)
             self.assertEqual(len(merged["holes"]), 9)

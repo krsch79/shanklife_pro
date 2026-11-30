@@ -50,7 +50,7 @@ def main():
                     raise TrackManError("The token does not match the approved archive's player.")
             finally:
                 client.close()
-            allowed = set(ROOTS) | {"schema", "activities_index", "scorecards_index", "partial_responses"}
+            allowed = set(ROOTS) | {"schema", "activities_index", "scorecards_index", "partial_responses", "recovered_golf", "sync_state"}
             count = 0
             for item in payload["records"]:
                 if item["category"] not in allowed:

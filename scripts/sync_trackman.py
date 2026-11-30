@@ -13,6 +13,7 @@ os.umask(0o077)
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--user-id", type=int)
+    parser.add_argument("--full", action="store_true", help="Forny alle rundedetaljer uavhengig av endringsstempel.")
     args = parser.parse_args()
     local_flag = ROOT / "instance" / "maintenance.lock"
     if local_flag.exists() or Path(os.environ.get("SHANKLIFE_MAINTENANCE_FILE", str(local_flag))).exists():
@@ -36,7 +37,7 @@ def main():
         ids = [a.user_id for a in accounts.all()]
         for user_id in ids:
             try:
-                report = sync_account(user_id)
+                report = sync_account(user_id, force_full=args.full)
                 # Only counts/status in operational output, never user payloads.
                 print("TrackMan user", user_id, "sources", len(report["sources"]), "failed", len(report["errors"]), "coverage gaps", len(report["field_gaps"]))
                 failed |= bool(report["errors"])

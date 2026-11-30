@@ -1,8 +1,8 @@
-const CACHE = "shanklife-shell-2.1.9";
+const CACHE = "shanklife-shell-2.1.10";
 const PUBLIC_ASSETS = [
-  "/static/trackman-swing.css?v=2.1.9",
-  "/static/trackman-swing.js?v=2.1.9",
-  "/static/trackman-swing-math.js?v=2.1.9",
+  "/static/trackman-swing.css?v=2.1.10",
+  "/static/trackman-swing.js?v=2.1.10",
+  "/static/trackman-swing-math.js?v=2.1.10",
   "/static/starttider.css?v=2.1.5",
   "/static/starttider.js?v=2.1.5",
   "/static/sports.css?v=2.0.0-r5",

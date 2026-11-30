@@ -19,6 +19,7 @@ SCHEMA_QUERY = "{__schema{types{kind name fields(includeDeprecated:true){name ar
 # Boundaries: no global discovery of other users' golf or facility administration.
 BOUNDARIES = {"tournamentTeams", "participantGroups", "participantProgress", "locations", "sponsors", "partners", "availability", "rounds", "playerData", "newsFeed", "availableTournaments", "playedWith", "permissions", "playersScorecards", "otherPlayersScorecards", "participants", "teamMembers", "members", "friends", "students", "invites", "invitations", "leaderboard", "leaderboards", "players", "scores", "scorecards", "activities", "owner", "creator", "createdBy", "admins", "administrators"}
 CONTEXT_FIELDS = {"facility", "bay", "location", "course", "tournament", "league", "leagueSeason", "tournamentActivity", "player", "coach", "coachProfile", "organization", "domain", "parent", "defaultFacility"}
+REFERENCE_SCALARS = {'id', 'dbId', 'displayName', 'name', 'kind', 'version', 'lastUpdatedAt'}
 METRIC_FIELDS = {"scorecard", "holes", "playOffHoles", "shots", "stroke", "strokes", "measurement", "normalizedMeasurement", "measurementDetails", "ballTrajectory", "clubTrajectory", "aggregatedMeasurement", "stat", "gameSettings", "puttingSettings", "clubData", "impactLocation", "data", "tests", "results", "statistics", "sessions"}
 ROOTS = ("profile", "equipment", "hcp", "activities", "scorecards", "activitySummary", "performanceTests", "assignedPerformanceTests", "plannedRounds", "tournaments", "leagues", "favorites", "devices", "visits", "properties", "consents", "connectedApps", "userAccess", "coachProfile")
 
@@ -127,6 +128,9 @@ class TrackManClient:
             if name in BOUNDARIES:
                 self.boundaries.add(type_name + "." + name)
                 continue
+            if name == 'eventLogs':
+                self.boundaries.add(type_name + '.' + name + ': diagnostic/context payload omitted')
+                continue
             required = [a for a in field["args"] if a["type"]["kind"] == "NON_NULL" and a.get("defaultValue") is None]
             if required:
                 self.gaps.add(type_name + "." + name + ": required arguments")
@@ -142,7 +146,7 @@ class TrackManClient:
             elif scalar_only or name in CONTEXT_FIELDS or (type_name == "HcpRecord" and name == "scorecard") or (depth >= self.max_depth and name not in METRIC_FIELDS) or depth >= 8 or target["name"] in ancestors + (type_name,):
                 # Keep reference identity/scalars, and expose this boundary in the manifest.
                 self.gaps.add(type_name + "." + name + ": reference/depth boundary")
-                selections.append(output_name + suffix + " { " + self.identity_selection(target["name"]) + " }")
+                selections.append(output_name + suffix + " { " + self.identity_selection(target["name"], context_only=name in CONTEXT_FIELDS or (type_name == 'HcpRecord' and name == 'scorecard')) + " }")
             else:
                 selections.append(output_name + suffix + " { " + self.selection(target["name"], ancestors + (type_name,), depth + 1, field_path) + " }")
             if target["name"] == "KeyValuePairOfStringAndObject":
@@ -173,11 +177,11 @@ class TrackManClient:
         finally:
             self.max_depth = saved_depth
 
-    def identity_selection(self, type_name, alias=False):
+    def identity_selection(self, type_name, alias=False, context_only=False):
         definition = self.schema[type_name]
         if definition["kind"] in ("INTERFACE", "UNION"):
-            return "__typename " + " ".join("... on " + t["name"] + " { " + self.identity_selection(t["name"], True) + " }" for t in definition.get("possibleTypes") or [])
-        return "__typename " + " ".join((type_name + "__" + f["name"] + ":" + f["name"] if alias else f["name"]) for f in definition.get("fields") or [] if named_type(f["type"])["kind"] in ("SCALAR", "ENUM") and not f["args"])
+            return "__typename " + " ".join("... on " + t["name"] + " { " + self.identity_selection(t["name"], True, context_only) + " }" for t in definition.get("possibleTypes") or [])
+        return "__typename " + " ".join((type_name + "__" + f["name"] + ":" + f["name"] if alias else f["name"]) for f in definition.get("fields") or [] if named_type(f["type"])["kind"] in ("SCALAR", "ENUM") and not f["args"] and (not context_only or f['name'] in REFERENCE_SCALARS))
 
     def root(self, name, skip=0, detail=True):
         self.read_errors = []
@@ -195,6 +199,12 @@ class TrackManClient:
         suffix = "(" + ",".join(options) + ")" if options else ""
         target = named_type(field["type"])["name"]
         selection = self.bounded_selection(target, path=name) if detail else ("items { __typename id kind time } pageInfo { hasNextPage } totalCount" if name == "activities" else "__typename id")
+        if not detail and name == 'scorecards':
+            # A protocol version alone is not an edit revision. Only an explicit
+            # update timestamp can enable conditional detail reads downstream.
+            fields = self.schema.get(target, {}).get('fields') or []
+            extra = [f['name'] for f in fields if f['name'] in {'lastUpdatedAt', 'version', 'startedAt'} and not f['args'] and named_type(f['type'])['kind'] in {'SCALAR', 'ENUM'}]
+            selection += ' ' + ' '.join(extra)
         result = self.query("{ me { " + name + suffix + " { " + selection + " } } }", allow_partial=detail)
         me = result.get("me")
         if not isinstance(me, dict) or name not in me or (me[name] is None and self.read_errors):

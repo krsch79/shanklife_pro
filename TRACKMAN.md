@@ -44,8 +44,9 @@ Tables registered in `services/trackman_models.py` are created by normal
 - `trackman_accounts`: encrypted OAuth state and bound TrackMan player ID.
 - `trackman_archives`: unique user/category/remote ID, type and fetch time.
   Complete reads retain original JSON. On partial GraphQL errors the canonical
-  record preserves previously known values; exact partial originals are stored
-  separately in `partial_responses` with source/identity/error paths and exported.
+  record preserves previously known values. Since 2.1.10, `partial_responses`
+  contains bounded diagnostic metadata, not an accumulating full-body history.
+  Usable golf data from failed reads is deduplicated in `recovered_golf`.
   No missing/null field or truncated list from an errored read erases known data.
   The current GraphQL schema is also archived.
 - `trackman_sync_runs`: source counts, API-reported totals, gaps, errors,
@@ -157,8 +158,9 @@ upserts records for that user only. Never commit or log the transfer payload.
 A failed non-null handicap field (observed at
 `me.hcp.currentRecord.adjustmentBasedOn`) can null the entire `me` parent.
 Root, node and nested-page reads validate parents before indexing them. Such a
-source is reported failed/partial, its exact returned observation and error paths
-are saved under `partial_responses`, and its good historical canonical data is
+source is reported failed/partial. Originally the exact response was retained;
+2.1.10 replaces full diagnostic bodies with bounded metadata and recovered golf
+observations (see TRACKMAN_STORAGE.md). Its good historical canonical data is
 preserved. Other roots, including activities and scorecards, continue. Missing
 pages or error-null sources must never be treated as successfully empty.
 
@@ -192,3 +194,8 @@ deploy action. Back up both nginx vhosts before changing either.
 The owner-scoped advanced round/shot explorer, metric definitions, original units,
 physical-event classification, local CSV and validation/release workflow are
 documented in [TRACKMAN_SWING.md](TRACKMAN_SWING.md).
+
+## Bounded storage and offline cleanup (2.1.10)
+
+See [TRACKMAN_STORAGE.md](TRACKMAN_STORAGE.md) for diagnostic retention,
+revision checks, golf-preserving compaction, backup, maintenance and validation.
