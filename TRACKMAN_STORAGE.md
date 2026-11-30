@@ -94,6 +94,10 @@ not count repeated identical responses. No live schema migration is required.
 This is a bulk data rewrite: `SHANKLIFE_DATABASE_CHANGES=1`. Take ONE consistent,
 verified full database backup off the Pi; do not make an additional full copy on
 the SD card. Validate free space before backup/transfer/candidate growth.
+For the frozen source, a read-only transaction plus `zstd --long=30 -3` streaming
+to an off-host raw SQLite file avoids a second full Pi copy. Reserve enough RAM
+for the 1GiB compression window on both machines; verify raw SHA256/bytes and
+SQLite integrity after transfer. Never use a raw stream with active writers.
 
 1. Preflight source commit, configured DB path, actual systemd runtime, all open
    DB handles and relevant jobs. Prepare private persistent receipts/rollback.
