@@ -1,5 +1,8 @@
 # Shanklife Pro Changelog
 
+## [2.1.12] - 2026-11-30
+- Rettet publiseringen av svingvisningen slik at språkvalg, innspillsutvalg og kartkontroller lastes sammen med den nye klientkoden.
+
 ## [2.1.11] - 2026-11-30
 - TrackMan viser beregnet avstand til hullet før og etter slag, med egen statistikk for slag 1 på par 3, slag 2 på par 4 og slag 3 på par 5. Bom på green inngår i utvalget.
 - Velg engelske eller norske TrackMan-feltnavn og forklaringer. Valget lagres på brukeren, og engelsk er standard.

@@ -2,14 +2,16 @@
 {% block title %}Svingdata – TrackMan – Shanklife{% endblock %}
 {% block head_extra %}{{ super() }}
 <link rel="stylesheet" href="{{ url_for('static', filename='trackman-swing.css', v=app_version) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet-1.9.4/leaflet.css', v=app_version) }}">
 <script type="module" src="{{ url_for('static', filename='trackman-swing.js', v=app_version) }}"></script>
 {% endblock %}
 {% block content %}
-<div class="swing-page" data-swing-app data-url="{{ url_for('trackman.swing_data', compact=1) }}" data-detail-base="{{ url_for('trackman.swing') }}/shot/" data-archive-base="{{ url_for('trackman.index') }}archive/">
+<div class="swing-page" data-swing-app data-url="{{ url_for('trackman.swing_data', compact=1) }}" data-detail-base="{{ url_for('trackman.swing') }}/shot/" data-archive-base="{{ url_for('trackman.index') }}archive/" data-preferences-url="{{ url_for('trackman.preferences') }}" data-trackman-csrf="{{ trackman_csrf }}" data-map-tile-url="{{ map_tile_url }}">
   <header class="swing-hero">
     <div><p class="eyebrow">TRACKMAN / SVINGDATA</p><h2>Se hva som ligger<br>bak slagene dine.</h2><p>Utforsk køllene, finn mønstre og gå helt ned på enkeltslaget.</p></div>
     <div class="swing-hero-meta"><span class="swing-private">Kun dine data</span><strong id="archive-summary">Leser slagarkivet …</strong><a href="{{ url_for('trackman.index') }}">TrackMan-arkiv og datadekning →</a></div>
   </header>
+  <div class="swing-language"><label>Feltnavn og forklaringer<select id="field-language"><option value="en"{% if field_language == 'en' %} selected{% endif %}>English</option><option value="nb"{% if field_language == 'nb' %} selected{% endif %}>Norsk</option></select></label><span id="language-status" role="status">Lagres på din bruker.</span></div>
   <div id="swing-status" class="swing-status" role="status" aria-live="polite">Henter dine registrerte slag …</div>
   <button type="button" class="button secondary" id="swing-retry" hidden>Prøv igjen</button>
   <noscript><p>Slå på JavaScript for å bruke diagrammer og filtre. Originaldata finnes i TrackMan-arkivet.</p></noscript>
@@ -30,12 +32,18 @@
         <label>Hull<select id="filter-hole"><option value="">Alle hull</option></select></label>
         <label>Startleie<select id="filter-lie"><option value="">Alle leier</option></select></label>
         <label>Visning<select id="filter-view"><option value="shots">Fysiske slag</option><option value="events">Alle registrerte hendelser</option></select></label>
+        <label>Innspillsutvalg<select id="filter-approach"><option value="all">Alle slag</option><option value="regulation">Kun reguleringsinnspill</option></select></label>
         <label>Hendelse<select id="filter-result"><option value="">Alle hendelser</option></select></label>
         <label>Carry minst <span id="carry-unit">m</span><input type="number" id="filter-carry" min="0" step="any" placeholder="Ingen grense"></label>
         <label class="swing-check"><input type="checkbox" id="filter-rehits" checked>Ta med omslag</label>
       </div></details>
       <p class="swing-sample-note" id="selection-note" aria-live="polite"></p><p class="swing-warning" id="scope-warning" hidden>Utvalget inneholder lagdata eller ukjent lagstatus. Tallene beskriver registrerte slag, og er ikke nødvendigvis din individuelle svingstatistikk.</p>
       <p class="swing-coverage-note" id="hole-coverage-note" aria-live="polite" hidden></p>
+    </section>
+    <section class="sports-panel swing-approach-panel" aria-label="Avstand til hullet etter reguleringsinnspill">
+      <div class="swing-section-heading"><div><p class="eyebrow">INNSPILL</p><h3>Hvor nær hullet ender du?</h3></div><button type="button" class="button secondary" id="explore-approach">Utforsk innspill</button></div>
+      <p class="sports-help">Slag 1 på par 3, slag 2 på par 4 og slag 3 på par 5. Følger filtrene dine. Bom på green er med; putter, gimmies, auto-putter og dropp er utelatt.</p>
+      <div class="swing-approach-stats" id="approach-stats"></div><p class="sports-help" id="approach-note" aria-live="polite"></p>
     </section>
     <details class="sports-panel swing-hole-overview" id="round-hole-section" hidden>
       <summary>Runden hull for hull</summary>
@@ -71,6 +79,6 @@
       <label>Søk i feltene<input type="text" id="field-search" placeholder="Spinn, hastighet, treffpunkt …"></label><label class="swing-check"><input type="checkbox" id="show-context">Vis også tidspunkt og posisjonsfelt</label><div id="field-directory" class="swing-field-directory"></div>
     </details>
   </div>
-  <dialog id="shot-dialog" class="swing-dialog"><div class="swing-dialog-head"><div><p class="eyebrow" id="detail-eyebrow"></p><h3 id="detail-title"></h3></div><button type="button" id="close-detail" aria-label="Lukk enkeltslag">×</button></div><div id="detail-content"></div><div id="detail-raw-status" role="status"></div><details><summary>Alle originale felt på hendelsen</summary><pre id="detail-raw"></pre></details><a id="detail-archive" class="button secondary">Rundens originaldata</a></dialog>
+  <dialog id="shot-dialog" class="swing-dialog"><div class="swing-dialog-head"><div><p class="eyebrow" id="detail-eyebrow"></p><h3 id="detail-title"></h3></div><button type="button" id="close-detail" aria-label="Lukk enkeltslag">×</button></div><section class="swing-shot-map-section"><h4>Slaget på banen</h4><div id="detail-map" class="swing-shot-map" aria-label="Kart med slagets start, slutt og flagget" hidden></div><p id="detail-map-status" class="sports-help" role="status"></p></section><div id="detail-content"></div><div id="detail-raw-status" role="status"></div><details><summary>Alle originale felt på hendelsen</summary><pre id="detail-raw"></pre></details><a id="detail-archive" class="button secondary">Rundens originaldata</a></dialog>
 </div>
 {% endblock %}
