@@ -30,3 +30,7 @@ const unpacked=m.unpackDataset(packed);assert.equal(unpacked.events[0].values['m
 assert.deepEqual(packed.events[0].values,[0,null]);
 const teamMap=new Map([[1,{scope:'team',date:'2026-11-28',environment:'simulator'}]]);assert.equal(m.filterRows(rows,teamMap,defaults).length,0);assert.equal(m.filterRows(rows,teamMap,{...defaults,scope:'team'}).length,3);
 console.log('Compact transport preserves zero/False/missing values and source, and team scope is explicit.');
+assert.deepEqual(['Putter','9Iron','3Wood','2Hybrid','PitchingWedge','Driver','SandWedge','58Wedge','3Iron','52Wedge','LobWedge','10Iron','5Wood'].sort(m.compareClubs),
+  ['Driver','3Wood','5Wood','2Hybrid','3Iron','9Iron','10Iron','PitchingWedge','52Wedge','SandWedge','58Wedge','LobWedge','Putter']);
+assert.ok(m.compareClubs('3Wood','Ukjent kølle') < 0);
+console.log('Club list and comparisons follow bag order with numeric ordering and explicit unknown clubs.');

@@ -1,5 +1,24 @@
 /* Pure calculations over finite, paired observations. Original SI data is immutable. */
 export const isNumber = v => typeof v === 'number' && Number.isFinite(v);
+export function compareClubs(a, b) {
+  const rank = name => {
+    if (/^Driver$/i.test(name)) return [0, 0];
+    for (const [family, group] of [['Wood', 1], ['Hybrid', 2], ['Iron', 3]]) {
+      const match = String(name).match(new RegExp('^(\\d+)' + family + '$', 'i'));
+      if (match) return [group, Number(match[1])];
+    }
+    // Conventional bag positions, not measured lofts for the named wedges.
+    const wedges = {pitchingwedge: 44, approachwedge: 50, gapwedge: 50, sandwedge: 56, lobwedge: 60};
+    const named = wedges[String(name).toLowerCase()];
+    if (named != null) return [4, named];
+    const wedge = String(name).match(/^(\d+(?:\.\d+)?)Wedge$/i);
+    if (wedge) return [4, Number(wedge[1])];
+    if (/^Putter$/i.test(name)) return [5, 0];
+    return [99, 0];
+  };
+  const x = rank(a), y = rank(b);
+  return x[0] - y[0] || x[1] - y[1] || String(a).localeCompare(String(b), 'nb', {numeric: true, sensitivity: 'base'});
+}
 export function unpackDataset(data) {
   if (data.encoding !== 'columns-v1') return data;
   const expand = (values, fields) => Object.fromEntries(fields.flatMap((field,index) => values[index] != null ? [[field.key,values[index]]] : []));

@@ -2,7 +2,7 @@
 {% block title %}TrackMan – Shanklife Pro{% endblock %}
 {% block content %}
 <div class="page-title-row"><div><h2>Mine TrackMan-data</h2><p class="muted">Runder, trening og originaldata fra din konto.</p></div><div class="button-row"><a class="button" href="{{ url_for('trackman.swing') }}">Svingdata</a><a class="button secondary" href="{{ url_for('stats.index', environment=environment) }}">Min statistikk</a></div></div>
-<section class="form-card trackman-panel" data-trackman-state="{{ account.sync_state if account else 'disconnected' }}" data-csrf="{{ csrf_token }}" data-status-url="{{ url_for('trackman.status') }}" data-poll-url="{{ url_for('trackman.poll') }}">
+<section id="trackman-connection" class="form-card trackman-panel" data-trackman-state="{{ account.sync_state if account else 'disconnected' }}" data-csrf="{{ csrf_token }}" data-status-url="{{ url_for('trackman.status') }}" data-poll-url="{{ url_for('trackman.poll') }}">
 <h3>Tilkobling</h3>
 <p role="status" id="trackman-status">{{ account.sync_message if account else 'Koble til kontoen din for å hente hele historikken.' }}</p>
 {% if account and account.device_credentials %}

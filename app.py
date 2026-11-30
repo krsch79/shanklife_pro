@@ -487,9 +487,20 @@ def create_app():
     @app.context_processor
     def inject_current_user():
         current_user = g.get("current_user")
+        access = product_access(current_user)
+        trackman_disconnected = False
+        if current_user and access["shanklife"]:
+            # Check presence for this user only; never load tokens into the
+            # shared page context or contact TrackMan while rendering a page.
+            trackman_disconnected = db.session.query(trackman_models.TrackManAccount.user_id).filter(
+                trackman_models.TrackManAccount.user_id == current_user.id,
+                trackman_models.TrackManAccount.credentials.isnot(None),
+                trackman_models.TrackManAccount.credentials != "",
+            ).first() is None
         return {
             "current_user": current_user,
-            "sports_access": product_access(current_user),
+            "sports_access": access,
+            "current_user_trackman_disconnected": trackman_disconnected,
             "app_version": APP_VERSION,
             "balletour_series": get_balletour_series() if current_user else None,
             "current_user_is_balletour_player": is_balletour_player(current_user),

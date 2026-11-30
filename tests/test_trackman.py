@@ -207,6 +207,37 @@ class TrackManIntegrationTests(unittest.TestCase):
             self.assertEqual(TrackManArchive.query.filter_by(user_id=self.owner).count(), 1)
             self.assertFalse(TrackManRound.query.filter_by(user_id=self.owner).one().completed)
 
+    def test_connection_notice_follows_only_current_users_credential_presence(self):
+        from services.trackman_models import TrackManAccount
+        marker = b'data-trackman-connect-notice'
+        with self.app.app_context():
+            self.db.session.add(TrackManAccount(user_id=self.other, credentials='other-private-credential'))
+            self.db.session.commit()
+        response = self.client.get('/sports/start')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(marker, response.data)
+        self.assertIn(b'/me/trackman/#trackman-connection', response.data)
+        self.assertNotIn(b'other-private-credential', response.data)
+        self.assertNotIn(marker, self.client.get('/me/trackman/').data)
+        for credential, visible in [('own-private-credential', False), ('', True), (None, True)]:
+            with self.app.app_context():
+                account = self.db.session.get(TrackManAccount, self.owner)
+                account.credentials = credential
+                account.sync_state = 'failed'  # A sync failure does not imply logout.
+                self.db.session.commit()
+            page = self.client.get('/sports/start').data
+            self.assertEqual(marker in page, visible)
+            self.assertNotIn(b'own-private-credential', page)
+        with self.app.app_context():
+            self.db.session.delete(self.db.session.get(TrackManAccount, self.owner))
+            self.db.session.commit()
+        self.assertIn(marker, self.client.get('/sports/start').data)
+        with self.app.app_context():
+            self.assertIsNone(self.db.session.get(TrackManAccount, self.owner))
+        with self.client.session_transaction() as session:
+            session.clear()
+        self.assertNotIn(marker, self.client.get('/login').data)
+
     def test_details_and_export_are_owner_private(self):
         own = self.seed_card()
         other = self.seed_card(owner=self.other, id="other-card")

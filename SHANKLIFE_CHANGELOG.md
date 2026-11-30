@@ -1,5 +1,11 @@
 # Shanklife Pro Changelog
 
+## [2.1.8] - 2026-11-30
+
+- Viser et lite TrackMan-varsel øverst for innloggede brukere som ennå ikke har koblet til kontoen sin, med snarvei til tilkoblingen.
+- Varselet følger hver brukers egen tilkobling og forsvinner når TrackMan er koblet til.
+- Sorterer køllelisten og køllesammenligningene i svingdata fra driver via wooder, hybrider, jern og wedger til putter.
+
 ## [2.1.7] - 2026-11-30
 
 - Ny avansert visning av TrackMan-svingdata, samlet og per runde, med filtre for kølle, dato, hull, leie og miljø.

@@ -1,4 +1,4 @@
-# TrackMan swing explorer (2.1.7)
+# TrackMan swing explorer
 
 ## Purpose and entry points
 
@@ -12,6 +12,10 @@ scatter axes and presets, per-round trends, weighted per-shot comparisons,
 searchable definitions/coverage, column selection, sorting/pagination, full
 individual event inspection and local CSV download. Speed defaults to **mph**;
 km/h is selectable. Distances can be metres or yards.
+Club selectors and comparisons use conventional bag order: driver, numbered
+woods, hybrids, irons, wedges and putter. Numbered clubs sort numerically; named
+wedges have conventional positions, without claiming measured loft or distance.
+Unrecognised club codes remain visible after the recognised families.
 
 ## Source, ownership and read boundaries
 

@@ -1,4 +1,4 @@
-import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset} from './trackman-swing-math.js?v=2.1.7';
+import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs} from './trackman-swing-math.js?v=2.1.8';
 
 const root = document.querySelector('[data-swing-app]');
 if (root) boot();
@@ -51,7 +51,7 @@ function boot() {
   }
   function initialize() {
     setChoices('filter-round',data.rounds.map(r=>[r.id,roundLabel(r)]),'Alle TrackMan-runder');
-    setChoices('filter-club',unique(data.events.map(e=>e.club)).map(v=>[v,clubLabel(v)]),'Alle køller');
+    setChoices('filter-club',unique(data.events.map(e=>e.club)).sort(compareClubs).map(v=>[v,clubLabel(v)]),'Alle køller');
     setChoices('filter-hole',unique(data.events.map(e=>e.hole).filter(v=>v!=null)).map(v=>[v,`Hull ${v}`]),'Alle hull');
     setChoices('filter-lie',unique(data.events.map(e=>e.lie)).map(v=>[v,v]),'Alle leier');
     const resultNames = new Map(data.events.map(e=>[e.result,e.event_label]));
@@ -183,7 +183,7 @@ function boot() {
     if(!rows.length){emptyChart(svg,'Ingen slag har begge målingene i utvalget');$('scatter-note').textContent='Velg andre felt eller utvid filtrene.';return;}
     const points=rows.map(row=>({row,x:convert(row.values[xKey],xMetric,units),y:convert(row.values[yKey],yMetric,units)}));
     const base=chartBase(svg,extent(points.map(p=>p.x),/Side|Offset|Path|Angle/.test(xKey)),extent(points.map(p=>p.y)),metricLabel(xMetric),metricLabel(yMetric),xMetric,yMetric);
-    const clubs=unique(points.map(p=>p.row.club)),tooltip=$('chart-tooltip'),wrap=$('scatter-wrap');
+    const clubs=unique(points.map(p=>p.row.club)).sort(compareClubs),tooltip=$('chart-tooltip'),wrap=$('scatter-wrap');
     for(const point of points){const circle=svgNode('circle',{cx:base.x(point.x),cy:base.y(point.y),r:points.length>800?3:4,fill:palette[clubs.indexOf(point.row.club)%palette.length],class:'swing-point'});
       const label=`${clubLabel(point.row.club)} · hull ${point.row.hole??'—'}, slag ${point.row.number??'—'}\n${roundLabel(roundMap.get(point.row.round_id))}\n${xMetric.label}: ${format(point.x,xMetric)} ${unitLabel(xMetric,units)}\n${yMetric.label}: ${format(point.y,yMetric)} ${unitLabel(yMetric,units)}`;
       circle.append(svgNode('title',{},label));circle.addEventListener('click',event=>{event.stopPropagation();tooltip.hidden=true;openShot(point.row);});
@@ -212,7 +212,7 @@ function boot() {
   function drawComparison(){
     const body=$('comparison-table').tBodies[0];body.replaceChildren();const key=$('primary-metric').value,metric=metricMap.get(key);if(!metric)return;
     const byRound=$('group-by').value==='round';let groups=[...grouped(physical,row=>byRound?row.round_id:row.club)];
-    groups.sort((a,b)=>byRound?(roundMap.get(b[0]).date??'').localeCompare(roundMap.get(a[0]).date??''):clubLabel(String(a[0])).localeCompare(clubLabel(String(b[0])),'nb',{numeric:true}));
+    groups.sort((a,b)=>byRound?(roundMap.get(b[0]).date??'').localeCompare(roundMap.get(a[0]).date??''):compareClubs(a[0],b[0]));
     for(const [id,rows]of groups){const stat=summary(valuesFor(rows,key)),tr=el('tr'),td=el('td');td.append(button(byRound?roundLabel(roundMap.get(id)):clubLabel(id),()=>{if(byRound)selectRound(id);else{$('filter-club').value=id;if(id==='Putter')$('filter-kind').value='putter';page=0;update();$('filter-club').focus();}}));tr.append(td);
       for(const text of [stat.n,format(stat.mean,metric),format(stat.median,metric),format(stat.sd,metric),stat.n?`${format(stat.min,metric)} – ${format(stat.max,metric)}`:'—'])tr.append(el('td',String(text),'swing-number'));body.append(tr);}
     if(!groups.length){const cell=el('td','Ingen fysiske slag i dette utvalget.');cell.colSpan=6;body.append(el('tr'));body.lastChild.append(cell);}

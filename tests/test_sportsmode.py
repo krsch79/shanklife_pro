@@ -86,6 +86,7 @@ class SportsModeTests(unittest.TestCase):
     def test_tour_only_member_can_use_shared_home_without_private_rounds(self):
         with self.app.app_context():
             self.db.session.execute(self.db.text('UPDATE user_app_access SET has_access=0 WHERE user_id=:id AND app_id=1'),{'id':self.user_id});self.db.session.commit()
+        self.assertNotIn(b'data-trackman-connect-notice', self.client.get('/').data)
         self.assertEqual(self.client.get('/').status_code,200)
         rows=self.client.get('/api/v1/sports/rounds').json['rounds']
         self.assertTrue(rows);self.assertTrue(all(r['is_tour'] for r in rows))

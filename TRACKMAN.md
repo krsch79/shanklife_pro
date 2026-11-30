@@ -8,6 +8,16 @@ Unknown bay kinds, practice and closest-to-pin remain in the archive. Team round
 
 ## Connection and credentials
 
+Users connect their own account through **Profil → Mine TrackMan-data → Koble
+til TrackMan**, then sign in at TrackMan and approve the displayed code. The
+signed-in user's Sportsmodus pages show a compact connection notice until that
+user has stored credentials. The notice links to `/me/trackman/#trackman-connection`;
+the connection page itself uses its existing connection panel. Anonymous and
+tour-only users do not see the notice. The shared template context queries only
+the current user's account ID with nonempty credentials; it exposes a boolean,
+not credentials, and never makes upstream requests. Sync errors alone do not mean
+the user has disconnected, so they do not trigger a misleading login notice.
+
 `/me/trackman/` starts TrackMan's device authorization. The user logs in only at
 `https://login.trackmangolf.com/device`. OAuth device/access/refresh credentials
 are encrypted with `services.secret_store`; they never enter browser cookies,

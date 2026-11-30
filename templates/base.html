@@ -46,6 +46,7 @@
         </nav>
         {% endif %}
         <main class="container sports-main" id="main-content">
+        {% if current_user_trackman_disconnected and endpoint != 'trackman.index' %}<aside class="flash" aria-label="TrackMan-tilkobling" data-trackman-connect-notice>Spiller du på TrackMan? <a href="{{ url_for('trackman.index') }}#trackman-connection"><strong>Koble til TrackMan →</strong></a></aside>{% endif %}
         {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrapper">{% for category,message in messages %}<div class="flash flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
         {% if current_user_missing_balletour_email and endpoint != 'profile.notification_settings' %}<div class="flash flash-warning">Legg inn e-post for BalleTour-varsler. <a href="{{ url_for('profile.notification_settings') }}">Velg varsler</a></div>{% endif %}
         {% block content %}{% endblock %}
