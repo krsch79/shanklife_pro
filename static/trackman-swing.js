@@ -1,6 +1,6 @@
-import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs, holeCoverage} from './trackman-swing-math.js?v=2.1.12';
+import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs, holeCoverage} from './trackman-swing-math.js?v=2.1.13';
 
-import {createShotMap} from './trackman-shot-map.js?v=2.1.12';
+import {createShotMap} from './trackman-shot-map.js?v=2.1.13';
 
 const root = document.querySelector('[data-swing-app]');
 if (root) boot();
@@ -36,6 +36,7 @@ function boot() {
       if (!bound) {bind(); bound = true;}
       $('swing-content').hidden = false; $('swing-status').hidden = true;
       update(false);
+      await openLinkedShot();
     } catch { $('swing-status').textContent = 'Kunne ikke lese svingdata. Kontroller at du er logget inn, og prøv igjen.'; $('swing-retry').hidden = false; }
   }
   function option(select, value, text) {const node = el('option', text); node.value = value; select.append(node);}
@@ -131,7 +132,7 @@ function boot() {
       selectedColumns=['derived.distanceToPinBefore','derived.distanceToPinAfter','shot.total',...defaultColumns.filter(k=>k!=='shot.total')].filter(k=>metricMap.has(k));drawColumnPicker();page=0;update();
     });
     $('close-detail').addEventListener('click',()=>$('shot-dialog').close());
-    $('shot-dialog').addEventListener('close',()=>{detailSequence++;shotMap.reset();});
+    $('shot-dialog').addEventListener('close',()=>{detailSequence++;shotMap.reset();const url=new URL(location.href);url.searchParams.delete('shot');history.replaceState(null,'',url);});
     $('shot-dialog').addEventListener('click',event=>{if(event.target===$('shot-dialog')){const box=event.target.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom) event.target.close();}});
     for(const node of root.querySelectorAll('[data-preset]'))node.addEventListener('click',()=>{
       const presets={dispersion:['measurement.carrySide','measurement.carry'],impact:['measurement.impactOffset','measurement.impactHeight'],speed:['measurement.clubSpeed','measurement.carry'],delivery:['measurement.clubPath','measurement.faceToPath']};
@@ -162,6 +163,8 @@ function boot() {
   }
   function drawHoleCoverage() {
     const round=roundMap.get(Number($('filter-round').value)),note=$('hole-coverage-note'),section=$('round-hole-section'),body=$('round-hole-table').tBodies[0];
+    const allShots=$('all-round-shots');allShots.hidden=!round;
+    if(round)allShots.href=root.dataset.roundBase+round.id+'/shots';
     body.replaceChildren();note.hidden=!round;section.hidden=!round;if(!round){note.textContent='';return;}
     const coverage=holeCoverage(round,data.events,filtered),label=hole=>`${hole.number}${hole.phase==='playoff'?' · omspill':''}${hole.par!=null?` (par ${hole.par})`:''}`;
     const absent=coverage.holes.filter(h=>h.count===0),club=$('filter-club').value;
@@ -272,6 +275,25 @@ function boot() {
     if(!shown)container.append(el('p','Ingen felt passer søket.'));
   }
   function readable(value){if(value&&typeof value==='object'&&value.open_detail)return `${value.items} verdier · se originalfelt`;return typeof value==='object'?JSON.stringify(value):String(value);}
+  async function openLinkedShot(){
+    const params=new URL(location.href).searchParams,key=params.get('shot');
+    if(!key)return;
+    const roundId=params.get('round_id'),round=roundMap.get(Number(roundId));
+    if(!round || !/^[0-9a-f]{24}$/.test(key)){$('swing-status').hidden=false;$('swing-status').textContent='Lenken til slaget er ugyldig. Åpne den komplette slaglisten for runden.';return;}
+    let row=data.events.find(event=>event.round_id===round.id&&event.key===key);
+    try{
+      if(!row){
+        // The complete list also exposes repeated archive references omitted
+        // from statistical samples. Resolve those through the owner-scoped GET.
+        const response=await fetch(root.dataset.detailBase+round.id+'/'+key,{credentials:'same-origin',cache:'no-store'});
+        if(!response.ok||response.redirected)throw new Error('shot');
+        const detail=await response.json();row=detail.event;
+        for(const metric of detail.metrics)metricMap.set(metric.key,metric);
+        for(const field of detail.context_fields)contextMap.set(field.key,field);
+      }
+      await openShot(row);
+    }catch{$('swing-status').hidden=false;$('swing-status').textContent='Slaget finnes ikke lenger i denne importen. Åpne slaglisten på nytt.';}
+  }
   async function openShot(row){
     const dialog=$('shot-dialog'),sequence=++detailSequence,round=roundMap.get(row.round_id);
     shotMap.reset();$('detail-map-status').textContent='Leser registrerte posisjoner …';

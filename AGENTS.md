@@ -84,3 +84,6 @@
 - tests/trackman_swing_math.mjs imports the pure browser helpers as namespace m from a data URL. Extend it with m.filterRows/m.unitLabel/etc., not unbound helper identifiers; require the final Node exit code as well as its earlier printed success lines.
 
 - Before release, require `git diff --exit-code` after staging so no intended tracked change is left unstaged; after commit require a clean porcelain status. Test the exact release archive, including rendered #field-language/#filter-approach/#detail-map controls, rather than relying on working-tree tests alone. Static API health and correct Git blob hashes cannot prove a required template was included.
+
+- TrackMan ORM models live in `services.trackman_models`, not root `models`. Use that module for read-only probes; load configured SQLite privately and use mode=ro/query_only without importing app.py.
+- Swing browser QA must expand `.swing-extra-filters > summary` before selecting approach/hole filters inside it; they are intentionally hidden until the disclosure is opened.

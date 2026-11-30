@@ -1,5 +1,9 @@
 # Shanklife Pro Changelog
 
+## [2.1.13] - 2026-11-30
+- Ny komplett slagliste per TrackMan-runde viser alle registrerte slag og hendelser, også chipper i hullet, putter og slag uten svingmålinger, uavhengig av analysefiltrene.
+- Åpne hvert slag direkte fra listen for alle tilgjengelige målinger, originalfelt og kart. Slaglisten er tilgjengelig fra scorekortet og valgt runde i svingdata.
+
 ## [2.1.12] - 2026-11-30
 - Rettet publiseringen av svingvisningen slik at språkvalg, innspillsutvalg og kartkontroller lastes sammen med den nye klientkoden.
 

@@ -6,10 +6,10 @@
 <script type="module" src="{{ url_for('static', filename='trackman-swing.js', v=app_version) }}"></script>
 {% endblock %}
 {% block content %}
-<div class="swing-page" data-swing-app data-url="{{ url_for('trackman.swing_data', compact=1) }}" data-detail-base="{{ url_for('trackman.swing') }}/shot/" data-archive-base="{{ url_for('trackman.index') }}archive/" data-preferences-url="{{ url_for('trackman.preferences') }}" data-trackman-csrf="{{ trackman_csrf }}" data-map-tile-url="{{ map_tile_url }}">
+<div class="swing-page" data-swing-app data-round-base="{{ url_for('trackman.index') }}round/" data-url="{{ url_for('trackman.swing_data', compact=1) }}" data-detail-base="{{ url_for('trackman.swing') }}/shot/" data-archive-base="{{ url_for('trackman.index') }}archive/" data-preferences-url="{{ url_for('trackman.preferences') }}" data-trackman-csrf="{{ trackman_csrf }}" data-map-tile-url="{{ map_tile_url }}">
   <header class="swing-hero">
     <div><p class="eyebrow">TRACKMAN / SVINGDATA</p><h2>Se hva som ligger<br>bak slagene dine.</h2><p>Utforsk køllene, finn mønstre og gå helt ned på enkeltslaget.</p></div>
-    <div class="swing-hero-meta"><span class="swing-private">Kun dine data</span><strong id="archive-summary">Leser slagarkivet …</strong><a href="{{ url_for('trackman.index') }}">TrackMan-arkiv og datadekning →</a></div>
+    <div class="swing-hero-meta"><span class="swing-private">Kun dine data</span><a id="all-round-shots" class="button secondary" hidden>Alle slag i runden →</a><strong id="archive-summary">Leser slagarkivet …</strong><a href="{{ url_for('trackman.index') }}">TrackMan-arkiv og datadekning →</a></div>
   </header>
   <div class="swing-language"><label>Feltnavn og forklaringer<select id="field-language"><option value="en"{% if field_language == 'en' %} selected{% endif %}>English</option><option value="nb"{% if field_language == 'nb' %} selected{% endif %}>Norsk</option></select></label><span id="language-status" role="status">Lagres på din bruker.</span></div>
   <div id="swing-status" class="swing-status" role="status" aria-live="polite">Henter dine registrerte slag …</div>

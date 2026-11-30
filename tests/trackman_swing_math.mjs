@@ -53,3 +53,11 @@ assert.deepEqual(m.filterRows(approachEvents,approachRounds,{scope:'individual',
 assert.equal(m.unitLabel({unit:'speed'},{speed:'kmh',language:'en'}),'km/h');
 assert.equal(m.unitLabel({unit:'unknown'},{language:'en'}),'raw');
 console.log('Regulation approach filter preserves only qualified physical approaches; English unit labels remain correct.');
+
+// A chip-in is a physical shot; the regulation subset on a par 4 is shot 2.
+const h17=[
+ {round_id:1,number:2,hole:17,club:'5Wood',result:'NormalShot',eligible:true,regulation_approach:true,values:{}},
+ {round_id:1,number:3,hole:17,club:'52Wedge',result:'HoleOut',eligible:true,regulation_approach:false,values:{'shot.total':14.0043759}}
+];
+assert.deepEqual(m.filterRows(h17,roundMap,{...defaults,approach:'regulation'}).map(r=>r.number),[2]);
+assert.deepEqual(m.filterRows(h17,roundMap,{...defaults,kind:'all',view:'events',scope:'all'}).map(r=>r.number),[2,3]);

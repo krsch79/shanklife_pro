@@ -10,7 +10,7 @@ export function createShotMap(container, status, tileUrl) {
     if(!points.length){status.textContent='Ingen registrerte geografiske posisjoner på denne hendelsen.';return;}
     container.hidden=false;status.textContent='Laster kart …';
     try {
-      leaflet??=import('./vendor/leaflet-1.9.4/leaflet-src.esm.js?v=2.1.12');
+      leaflet??=import('./vendor/leaflet-1.9.4/leaflet-src.esm.js?v=2.1.13');
       const L=await leaflet;if(ticket!==generation)return;
       map=L.map(container,{scrollWheelZoom:false,attributionControl:true});
       const tiles=L.tileLayer(tileUrl,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(map);

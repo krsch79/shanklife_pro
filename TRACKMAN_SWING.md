@@ -156,3 +156,28 @@ both per-app maintenance markers from TRACKMAN.md, keep existing service isolati
 verify user-file read ACLs, health and exact committed production blobs, push the
 release and verify the deployment email. Do not run the legacy /tmp-runtime deploy
 flow or alter the global security-maintenance marker.
+
+## Complete round list (2.1.13)
+
+`/me/trackman/round/<round_id>/shots` renders every dictionary observation in
+main-hole and playoff shot arrays, in source order. It uses the same owner and
+remote-ID join as swing data but deliberately skips all analysis filters,
+pagination and ID deduplication. Empty measurement objects do not hide shots.
+Assigned events retain their labels and never become physical swings. The list
+count is an observation count, not the round score. Repeated references remain
+inspectable here while statistical samples continue to deduplicate IDs.
+
+Each link uses a clean swing URL with `round_id`, `shot=<opaque key>`, all clubs,
+all events and all scopes. Initial shot opening resolves against the whole data
+set, regardless of active filters; duplicate references fall back to the
+owner-scoped lazy detail endpoint. That endpoint includes event metadata and
+localized definitions so even unique fields on repeated references can be read.
+Closing the dialog removes the shot parameter. Obsolete keys show an explicit
+message. Both round scorecard and selected-round swing view link to the list.
+
+Verified production example before the fix: St Andrews Old Course, 28 November
+2026, round 197, hole 17 is par 4. Shot 3 is 52Wedge, HoleOut, 14.0043759m,
+Rough to HoleCup, and is already present as a physical event with populated
+measurements. A regulation-approach filter selects shot 2 on that hole, not
+shot 3. No re-sync or data rewrite is needed. This is a code-only release
+(SHANKLIFE_DATABASE_CHANGES=0), using the existing isolated Gunicorn runtime.

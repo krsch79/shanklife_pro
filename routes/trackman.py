@@ -202,6 +202,18 @@ def round_detail(round_id):
     return render_template("trackman_round.html", row=row, summary=row_summary(row), holes=holes, archived=archived)
 
 
+@trackman_bp.route("/round/<int:round_id>/shots")
+@login_required
+def round_shots(round_id):
+    if round_id > 9223372036854775807:
+        abort(404)
+    row = TrackManRound.query.filter_by(id=round_id, user_id=g.current_user.id).first_or_404()
+    from services.trackman_swing import round_shot_list
+    events = round_shot_list(g.current_user.id, row.id, field_language(g.current_user.id))
+    return render_template('trackman_shots.html', row=row, events=events,
+                           physical_count=sum(event['eligible'] for event in events))
+
+
 @trackman_bp.route("/export")
 @login_required
 def export():
@@ -268,7 +280,7 @@ def swing_shot(round_id, key):
     from services.trackman_swing import swing_shot_detail
     if round_id > 9223372036854775807 or len(key) != 24 or any(c not in "0123456789abcdef" for c in key):
         abort(404)
-    result = swing_shot_detail(g.current_user.id, round_id, key)
+    result = swing_shot_detail(g.current_user.id, round_id, key, field_language(g.current_user.id))
     if result is None:
         abort(404)
     return jsonify(result)

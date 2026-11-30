@@ -201,6 +201,39 @@ def iter_shots(card):
                     yield phase, hole_index, hole, index, shot
 
 
+def event_row(model, phase, hole_index, hole, index, raw, language='en'):
+    """One original observation, including events without launch measurements."""
+    values = {}; context = {}
+    for path, value in flatten(own_record(raw)):
+        if path.startswith(MEASUREMENT_PREFIXES) and finite_number(value) and path.rsplit('.', 1)[-1].lower() not in {'id', 'dbid'}:
+            values[path] = value
+        elif path == 'total' and finite_number(value):
+            values['shot.total'] = value
+        else:
+            context[path] = value
+    result = raw.get('shotResult')
+    geometry = shot_geometry(hole, raw)
+    values.update(geometry['values'])
+    return {'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': EVENT_LABELS.get(result, 'Uklassifisert hendelse') if language == 'nb' else EVENTS.get(result, 'Unclassified Event'), 'eligible': result in PHYSICAL_RESULTS, 'regulation_approach': geometry['regulation_approach'], 'approach_green': green_hit(raw.get('finalLie')), 'values': values, 'context': context}
+
+
+def round_shot_list(user_id, round_id, language='en'):
+    """All recorded positions, without analysis filters or reference deduplication."""
+    pair = _round_archive(user_id, round_id)
+    if not pair:
+        return []
+    archive, model = pair
+    card = json.loads(archive.payload)
+    if not isinstance(card, dict) or card.get('kind') != 'CoursePlay':
+        return []
+    return [event_row(model, phase, hi, hole, i, raw, language)
+            for phase, hi, hole, i, raw in iter_shots(card)]
+
+
+def _round_archive(user_id, round_id):
+    return db.session.query(TrackManArchive, TrackManRound).join(TrackManRound, and_(TrackManRound.user_id == TrackManArchive.user_id, TrackManRound.remote_id == TrackManArchive.remote_id)).filter(TrackManArchive.user_id == user_id, TrackManRound.user_id == user_id, TrackManRound.id == round_id, TrackManArchive.category == 'scorecards').first()
+
+
 def swing_dataset(user_id, round_id=None, language='en'):
     query = db.session.query(TrackManArchive, TrackManRound).join(TrackManRound, and_(TrackManRound.user_id == TrackManArchive.user_id, TrackManRound.remote_id == TrackManArchive.remote_id)).filter(TrackManArchive.user_id == user_id, TrackManRound.user_id == user_id, TrackManArchive.category == 'scorecards')
     if round_id is not None:
@@ -228,23 +261,13 @@ def swing_dataset(user_id, round_id=None, language='en'):
                 continue
             if identity is not None:
                 seen.add(identity)
-            values = {}; context = {}
-            for path, value in flatten(own_record(raw)):
-                if path.startswith(MEASUREMENT_PREFIXES) and finite_number(value) and path.rsplit('.', 1)[-1].lower() not in {'id', 'dbid'}:
-                    values[path] = value
-                elif path == 'total' and finite_number(value):
-                    values['shot.total'] = value
-                else:
-                    context[path] = value
-            result = raw.get('shotResult')
-            eligible = result in PHYSICAL_RESULTS
-            geometry = shot_geometry(hole, raw)
-            values.update(geometry['values'])
+            event = event_row(model, phase, hole_index, hole, index, raw, language)
+            values, context, eligible = event['values'], event['context'], event['eligible']
             metrics.update(values.keys())
             if eligible:
                 physical_metrics.update(values.keys())
             contexts.update(context.keys())
-            events.append({'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': EVENT_LABELS.get(result, 'Uklassifisert hendelse') if language=='nb' else EVENTS.get(result,'Unclassified Event'), 'eligible': eligible, 'regulation_approach': geometry['regulation_approach'], 'approach_green': green_hit(raw.get('finalLie')), 'values': values, 'context': context})
+            events.append(event)
             r['events'] += 1; r['shots'] += int(eligible)
         rounds.append(r)
     # Keep owned rounds without readable shot archives selectable. A deep link
@@ -261,8 +284,8 @@ def swing_dataset(user_id, round_id=None, language='en'):
     return {'rounds': rounds, 'events': events, 'metrics': definitions, 'context_fields': [{**context_definition(k, language), 'count': n} for k, n in sorted(contexts.items())], 'totals': {'rounds': len(rounds), 'events': len(events), 'physical_shots': sum(e['eligible'] for e in events), 'duplicate_events_omitted': duplicates}, 'method': 'normal-holeout-rehit-v1', 'speed_default': 'mph', 'field_language':language}
 
 
-def swing_shot_detail(user_id, round_id, key):
-    pair = db.session.query(TrackManArchive, TrackManRound).join(TrackManRound, and_(TrackManRound.user_id == TrackManArchive.user_id, TrackManRound.remote_id == TrackManArchive.remote_id)).filter(TrackManArchive.user_id == user_id, TrackManRound.user_id == user_id, TrackManRound.id == round_id, TrackManArchive.category == 'scorecards').first()
+def swing_shot_detail(user_id, round_id, key, language='en'):
+    pair = _round_archive(user_id, round_id)
     if not pair:
         return None
     archive, model = pair
@@ -271,7 +294,10 @@ def swing_shot_detail(user_id, round_id, key):
         return None
     for phase, hole_index, hole, index, shot in iter_shots(card):
         if shot_key(phase, hole_index, index, shot) == key:
-            return {'raw': compact(shot), 'archive_id': archive.id, 'round_id': model.id, 'geometry':map_geometry(hole, shot)}
+            event = event_row(model, phase, hole_index, hole, index, shot, language)
+            return {'raw': compact(shot), 'archive_id': archive.id, 'round_id': model.id, 'geometry':map_geometry(hole, shot), 'event': event,
+                    'metrics': [metric_definition(k, language) for k in event['values']],
+                    'context_fields': [context_definition(k, language) for k in event['context']]}
     return None
 
 
