@@ -43,7 +43,7 @@ export function convert(value, metric, units) {
   return value * factor;
 }
 export function unitLabel(metric, units) {
-  return {speed: units.speed === 'kmh' ? 'km/t' : 'mph', distance: units.distance === 'yd' ? 'yd' : 'm', mm: 'mm', cm: 'cm', angle: '°', spin: 'rpm', time: 's', ratio: '', count: '', unknown: 'rå verdi'}[metric.unit] ?? 'rå verdi';
+  return {speed: units.speed === 'kmh' ? (units.language==='en'?'km/h':'km/t') : 'mph', distance: units.distance === 'yd' ? 'yd' : 'm', mm: 'mm', cm: 'cm', angle: '°', spin: 'rpm', time: 's', ratio: '', count: '', unknown: units.language==='en'?'raw':'rå verdi'}[metric.unit] ?? (units.language==='en'?'raw':'rå verdi');
 }
 export function paired(rows, xKey, yKey) {
   return rows.filter(r => isNumber(r.values[xKey]) && isNumber(r.values[yKey]));
@@ -66,6 +66,7 @@ export function filterRows(events, roundMap, filters) {
     if (filters.view !== 'events' && !row.eligible) return false;
     if (filters.kind === 'no-putter' && row.club === 'Putter') return false;
     if (filters.kind === 'putter' && row.club !== 'Putter') return false;
+    if (filters.approach === 'regulation' && !row.regulation_approach) return false;
     if (filters.hole && String(row.hole) !== filters.hole) return false;
     if (filters.lie && row.lie !== filters.lie) return false;
     if (filters.result && row.result !== filters.result) return false;

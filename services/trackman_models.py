@@ -3,6 +3,13 @@ from extensions import db
 from services.time import server_now
 
 
+class TrackManPreference(db.Model):
+    __tablename__ = "trackman_preferences"
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    field_language = db.Column(db.String(2), nullable=False, default="en", server_default="en")
+    __table_args__ = (db.CheckConstraint("field_language IN ('en','nb')", name="ck_trackman_field_language"),)
+
+
 class TrackManAccount(db.Model):
     __tablename__ = "trackman_accounts"
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)

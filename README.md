@@ -44,31 +44,31 @@ Bruk et ferskt midlertidig virtuelt miljø på macOS, fordi eksisterende miljøe
 
 ```bash
 python3.11 -m venv /tmp/shanklife-pro-test
-/tmp/shanklife-pro-test/bin/pip install -r requirements.txt
+/tmp/shanklife-pro-test/bin/pip install -r requirements.txt pytest
 /tmp/shanklife-pro-test/bin/python -m py_compile $(git ls-files '*.py')
-/tmp/shanklife-pro-test/bin/python -m unittest discover -s tests -p 'test_*.py'
+SECURITY_SESSION_SECRET=synthetic-local-test-secret /tmp/shanklife-pro-test/bin/python -m pytest -q
 ```
 
 Bruk nettlesertest i tillegg når endringen gjelder interaksjon eller responsivt grensesnitt. Test GPS-flyter med mockede posisjonshendelser eller uten å gi posisjonstilgang før brukeren trykker på aktiveringskontrollen.
 
 ## Produksjon og deploy
 
-Produksjonen kjører på Raspberry Pi via SSH-aliaset `shanklife-pi`. Kilden ligger i `/home/kristian/shanklife_pro`, prosessen er `/tmp/shanklife_pro_venv/bin/python app.py`, og appen lytter på port `5055`. Systemd-tjenesten `shanklife-pro.service` starter og overvåker prosessen, slik at Shanklife Pro, Shanklife App, BalleTour og Score kommer tilbake automatisk etter en serveromstart.
+Produksjonen kjører på Raspberry Pi via SSH-aliaset `shanklife-pi`. Kilden ligger i `/home/kristian/shanklife_pro`, appen kjører som isolert `sl-pro` med Gunicorn på `127.0.0.1:5055`; faktisk Python-sti hentes fra `systemctl cat shanklife-pro.service`. Systemd-tjenesten `shanklife-pro.service` starter og overvåker prosessen, slik at Shanklife Pro, Shanklife App, BalleTour og Score kommer tilbake automatisk etter en serveromstart.
 
 Normal flyt er å teste, oppdatere riktig changelog og `services/version.py`, committe og pushe `main`, og deretter kjøre:
 
 ```bash
-ssh shanklife-pi 'cd /home/kristian/shanklife_pro && ./scripts/deploy.sh'
+ssh shanklife-pi 'systemctl cat shanklife-pro.service'
 ```
 
-Deployskriptet setter vedlikeholdsmodus, fast-forwarder fra GitHub, installerer avhengigheter, syntakssjekker, installerer/aktiverer systemd-tjenesten og restarter appen. Etter deploy skal følgende verifiseres:
+Bevar den aktive isolerte runtime-/systemd-konfigurasjonen. Det eldre `scripts/deploy.sh` må ikke reinstallere `/tmp`-runtime eller cron over sikkerhetsoppsettet. Den isolerte releaseflyten bruker begge vedlikeholdsflagg, kildebackup med ACL-er, verifisert Git-fast-forward og eksisterende systemd-enheter. Ved skjemaendringer migreres databasen én gang før workerne starter. Etter deploy skal følgende verifiseres:
 
 Full databasebackup tas bare ved skjemaendringer, migreringer eller omskriving av eksisterende data: kjør deploy med `SHANKLIFE_DATABASE_CHANGES=1`. Standardverdien `0` brukes for kodeoppdateringer uten slike databaseendringer. Vanlige brukerhandlinger som lagrer bookingutkast er ikke en datamigrering. Koderollback og helseprøver beholdes. Ikke ta en ekstra full kopi i releasekontrolleren når deployskriptets konsistente kopi allerede er tatt og verifisert.
 
 Ved datamigrering kan `SHANKLIFE_PRE_UNLOCK_CHECK=/absolutt/sti/til/kontroll.py` kreve en ekstra kontroll før vedlikeholdsflagget fjernes. En feil skal beholde vedlikehold og utløse den forberedte tilbakeføringen. Den særskilte Sportsmodus-utrullingen tar konsistent SQLite-backup og SHA-256 mens hovedappen er stanset, pauser bare prosjektets cronjobber og bruker en uavhengig systemd-timer for tilbakeføring av koden. GPS Survey bruker også databasen og skal ikke miste sine skriveresultater: automatisk koderollback beholder den additive databasestrukturen. En full databaserestaurering fra backup krever kontroll av alle delte skrivere.
 
 - `shanklife-pro.service` er aktiv og aktivert for automatisk oppstart;
-- prosessen `/tmp/shanklife_pro_venv/bin/python app.py` kjører og port `5055` lytter;
+- den aktive systemd-konfigurasjonens Gunicorn-prosess kjører som `sl-pro`, og loopback-port `5055` lytter;
 - `instance/maintenance.lock` er fjernet;
 - `https://pro.shanklife.no/api/v1/health` og `https://app.shanklife.no/api/v1/health` viser riktig versjon;
 - produksjons-HEAD er den samme committen som er pushet til GitHub;
@@ -112,3 +112,7 @@ checks and scheduled synchronization are documented in [TRACKMAN.md](TRACKMAN.md
 - Kjør `python -m unittest tests.test_starttider -q` og hele `python -m unittest discover -s tests -q` i et verifisert Python 3.11-miljø. Bruk syntetisk database og mock alle eksterne bookinger, kanselleringer og e-poster. Starttider-skjermene skal i tillegg kontrolleres i nettleser ved 320/393 px og desktop. Fysisk iPhone/tastatur og reelle reservasjoner er separate akseptansetester, ikke noe mocktestene beviser.
 
 Betaling ved Starttider: den eksisterende GolfBox-flyten stopper ved synlig positiv Booking/ExtraPrice eller betalingskrav i svaret. Den betaler ikke og støtter foreløpig ikke en betalingsøkt i Shanklife. Også synlig greenfee uten påkrevd nettbetaling stoppes konservativt. Brukeren må fullføre manuelt i GolfBox. Midlertidig bookinglås forsøkes frigitt ved stopp; det gis ikke en bekreftet bookingstatus for betalingskrav.
+
+## TrackMan-svingdata
+
+Se [TRACKMAN_APPROACH.md](TRACKMAN_APPROACH.md) for innspillsavstand, personlige engelske/norske feltnavn, kart uten Google-nøkkel og den additive preferansemigreringen. Lagringsgrenser og den verifiserte arkivoppryddingen er beskrevet i [TRACKMAN_STORAGE.md](TRACKMAN_STORAGE.md).

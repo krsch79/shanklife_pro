@@ -191,8 +191,10 @@ class SwingRouteTests(unittest.TestCase):
         from services.version import APP_VERSION
         page = self.client.get('/me/trackman/swing').get_data(as_text=True)
         sw = Path('static/sw.js').read_text()
-        for name in ['trackman-swing.css','trackman-swing.js']:
+        for name in ['trackman-swing.css','trackman-swing.js','vendor/leaflet-1.9.4/leaflet.css']:
             self.assertIn(name+'?v='+APP_VERSION,page)
         self.assertIn("./trackman-swing-math.js?v="+APP_VERSION,Path('static/trackman-swing.js').read_text())
-        for name in ['trackman-swing.css','trackman-swing.js','trackman-swing-math.js']:
+        self.assertIn("./trackman-shot-map.js?v="+APP_VERSION,Path('static/trackman-swing.js').read_text())
+        self.assertIn("./vendor/leaflet-1.9.4/leaflet-src.esm.js?v="+APP_VERSION,Path('static/trackman-shot-map.js').read_text())
+        for name in ['trackman-swing.css','trackman-swing.js','trackman-swing-math.js','trackman-shot-map.js','vendor/leaflet-1.9.4/leaflet.css','vendor/leaflet-1.9.4/leaflet-src.esm.js']:
             self.assertIn('/static/'+name+'?v='+APP_VERSION,sw)

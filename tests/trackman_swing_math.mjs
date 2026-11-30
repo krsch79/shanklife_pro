@@ -47,3 +47,9 @@ assert.equal(partial.total,4);assert.equal(partial.unplaced,1);assert.equal(part
 assert.equal(partial.holes.find(h=>h.number===1).par,null);assert.equal(partial.holes.find(h=>h.number===2).played,false);
 assert.equal(partial.holes.at(-1).first.club,'PitchingWedge');
 console.log('Round coverage separates16driver swings from18hole numbers, preserves par3irons, missing par, unplayed holes and playoff phases, and excludes foreign rounds and assigned first clubs.');
+const approachRounds = new Map([[1,{id:1,scope:'individual'}]]);
+const approachEvents = [{round_id:1,eligible:true,club:'8Iron',regulation_approach:true,values:{}},{round_id:1,eligible:true,club:'Putter',regulation_approach:false,values:{}},{round_id:1,eligible:false,result:'Gimme',regulation_approach:false,values:{}}];
+assert.deepEqual(m.filterRows(approachEvents,approachRounds,{scope:'individual',view:'events',kind:'all',approach:'regulation'}),[approachEvents[0]]);
+assert.equal(m.unitLabel({unit:'speed'},{speed:'kmh',language:'en'}),'km/h');
+assert.equal(m.unitLabel({unit:'unknown'},{language:'en'}),'raw');
+console.log('Regulation approach filter preserves only qualified physical approaches; English unit labels remain correct.');

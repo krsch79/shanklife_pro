@@ -1,7 +1,7 @@
 from pathlib import Path
 
 
-APP_VERSION = "2.1.10"
+APP_VERSION = "2.1.11"
 
 
 def _read_changelog_entries(filename):

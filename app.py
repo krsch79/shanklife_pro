@@ -389,6 +389,7 @@ def create_app():
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["UPLOAD_FOLDER"] = "uploads"
     app.config["MAX_CONTENT_LENGTH"] = 15 * 1024 * 1024
+    app.config['TRACKMAN_MAP_TILE_URL'] = os.environ.get('TRACKMAN_MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png')
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"

@@ -106,3 +106,15 @@
 #shot-table td:first-child,#shot-table th:first-child{min-width:150px;max-width:230px;white-space:normal}
 #shot-table td:first-child small{max-width:220px;white-space:normal;line-height:1.5}
 @media(max-width:700px){#shot-table td:first-child,#shot-table th:first-child{min-width:115px;max-width:135px}#shot-table td:first-child small{max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.swing-language{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin:0 0 20px;color:#596a80;font-size:12px}
+.swing-language label{max-width:250px;width:100%}
+.swing-approach-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.swing-approach-stat{border:1px solid #dbe2e9;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.swing-approach-stat span{color:#596a80;font-size:12px;font-weight:600}
+.swing-approach-stat strong{font-size:24px;color:#182a41;font-variant-numeric:tabular-nums}
+.swing-shot-map-section{margin:10px 0 22px}
+.swing-shot-map{height:280px;width:100%;border:1px solid #dbe2e9;border-radius:10px;background:#eef2f6;isolation:isolate}
+.swing-shot-map .leaflet-control-attribution{font-size:10px;max-width:100%;white-space:normal}
+.swing-shot-map .leaflet-control-zoom a{color:#182a41;background:#fff;min-height:30px}
+.swing-shot-map [role="button"]{touch-action:manipulation}
+@media(max-width:700px){.swing-language{align-items:flex-end;gap:10px}.swing-language span{max-width:110px;font-size:11px}.swing-approach-stats{grid-template-columns:1fr 1fr;gap:9px}.swing-approach-stat{padding:12px}.swing-approach-stat strong{font-size:21px}.swing-shot-map{height:250px}}

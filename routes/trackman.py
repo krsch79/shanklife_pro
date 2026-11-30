@@ -10,7 +10,8 @@ from routes.auth import login_required
 from services.secret_store import decrypt_secret, encrypt_secret
 from services.time import server_now
 from services.trackman_api import TrackManClient, TrackManError, device_authorization, oauth_form
-from services.trackman_models import TrackManAccount, TrackManArchive, TrackManRound, TrackManSyncRun
+from services.trackman_models import TrackManAccount, TrackManArchive, TrackManRound, TrackManSyncRun, TrackManPreference
+from services.trackman_language import field_language
 from services.trackman_rounds import ENVIRONMENTS, environment_filter, row_summary, user_rounds
 from services.trackman_sync import account_lock, start_sync, store_tokens
 
@@ -233,7 +234,23 @@ def _swing_requested_round():
 @login_required
 def swing():
     selected = _swing_requested_round()
-    return render_template("trackman_swing.html", selected_round=selected)
+    return render_template("trackman_swing.html", selected_round=selected, field_language=field_language(g.current_user.id), trackman_csrf=csrf_token(), map_tile_url=current_app.config['TRACKMAN_MAP_TILE_URL'])
+
+
+@trackman_bp.route('/preferences', methods=['POST'])
+@login_required
+def preferences():
+    require_csrf()
+    data = request.get_json(silent=True) if request.is_json else request.form
+    language = data.get('field_language') if isinstance(data, dict) or not request.is_json else None
+    if language not in ('en', 'nb'):
+        abort(400)
+    from sqlalchemy.dialects.sqlite import insert
+    statement = insert(TrackManPreference).values(user_id=g.current_user.id, field_language=language)
+    statement = statement.on_conflict_do_update(index_elements=['user_id'], set_={'field_language':language})
+    db.session.execute(statement)
+    db.session.commit()
+    return jsonify({'field_language':language})
 
 
 @trackman_bp.route("/swing/data")
@@ -241,7 +258,7 @@ def swing():
 def swing_data():
     from services.trackman_swing import swing_dataset, pack_dataset
     selected = _swing_requested_round()
-    data = swing_dataset(g.current_user.id, selected.id if selected else None)
+    data = swing_dataset(g.current_user.id, selected.id if selected else None, field_language(g.current_user.id))
     return jsonify(pack_dataset(data) if request.args.get('compact') == '1' else data)
 
 

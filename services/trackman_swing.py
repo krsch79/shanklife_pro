@@ -13,6 +13,8 @@ from sqlalchemy import and_
 from extensions import db
 from services.trackman_api import own_record
 from services.trackman_models import TrackManArchive, TrackManRound
+from services.trackman_geometry import shot_geometry, map_geometry, green_hit
+from services.trackman_language import localize_metric, localize_context, EVENTS
 
 DEFINITIONS = 'https://support.trackmangolf.com/hc/en-us/articles/5089892383515-Practice-Trackman-Data-Parameter-Definitions'
 SOURCES = {
@@ -97,7 +99,7 @@ EVENT_LABELS = {'NormalShot': 'Slag', 'HoleOut': 'I hull', 'Rehit': 'Omslag', 'G
 MEASUREMENT_PREFIXES = ('measurement.', 'normalizedMeasurement.')
 
 
-def context_definition(key):
+def context_definition(key, language='nb'):
     meanings = {
         'id': ('Hendelses-ID', 'TrackMans identitet for hendelsen; brukes til sporbarhet, ikke til statistikk.'),
         'club': ('Registrert kølle', 'Køllekoden TrackMan har lagret på hendelsen.'),
@@ -121,7 +123,7 @@ def context_definition(key):
             description = 'Lenker og metadata på hendelsen. Ingen mediefiler lastes automatisk ned.'
         else:
             description = 'Et annet registrert kontekstfelt. Originalverdien kan undersøkes på enkeltslaget; ingen ukjent enhet eller betydning blir antatt.'
-    return {'key': key, 'label': label, 'description': description}
+    return localize_context({'key': key, 'label': label, 'description': description}, language)
 
 
 def finite_number(value):
@@ -154,7 +156,22 @@ def compact(value):
     return value if not isinstance(value, float) or math.isfinite(value) else None
 
 
-def metric_definition(key):
+def metric_definition(key, language='nb'):
+    if key.startswith('derived.'):
+        definitions = {
+            'distanceToPinBefore': ('Avstand til hullet · før', 'Distance to Pin (Before)', 'Horisontal avstand fra registrert startposisjon til hullets pinne.', 'Horizontal distance from the recorded launch position to the hole pin.'),
+            'distanceToPinAfter': ('Avstand til hullet · etter', 'Distance to Pin (After)', 'Horisontal avstand fra registrert sluttposisjon til hullets pinne, også ved bom på green.', 'Horizontal distance from the recorded final position to the hole pin, including missed greens.'),
+            'regulationProximity': ('Avstand etter reguleringsinnspill', 'Proximity (Regulation Approach)', 'Avstand etter slag 1 på par 3, slag 2 på par 4 og slag 3 på par 5. Putter og slag startet på greenen er utelatt; bom på green er med.', 'Distance after shot 1 on par 3, shot 2 on par 4 and shot 3 on par 5, using recorded shot numbers. Putts and shots starting on the green are excluded; missed greens remain included.'),
+        }
+        name = key.partition('.')[2]
+        if name in definitions:
+            nb, en, nb_description, en_description = definitions[name]
+            label = nb if language == 'nb' else en
+            return {'key':key, 'label':label, 'short_label':label, 'description':(nb_description if language == 'nb' else en_description) + (' Beregnet fra x/z-posisjoner i meter; ikke en ballfluktmåling.' if language == 'nb' else ' Calculated from recorded x/z positions in meters; not a launch measurement.'), 'group':'Beregnet' if language=='nb' else 'Derived', 'unit':'distance', 'raw_unit':'m', 'source':None, 'derived':True}
+    return localize_metric(_metric_definition(key), language)
+
+
+def _metric_definition(key):
     if key == 'shot.total':
         return {'key': key, 'label': 'Spilt lengde', 'group': 'Scorekort', 'unit': 'distance', 'raw_unit': 'm', 'description': 'Lengden som er registrert på scorekortets slaghendelse. Kan avvike fra TrackMans målefelt.', 'source': None}
     prefix, _, name = key.partition('.')
@@ -184,7 +201,7 @@ def iter_shots(card):
                     yield phase, hole_index, hole, index, shot
 
 
-def swing_dataset(user_id, round_id=None):
+def swing_dataset(user_id, round_id=None, language='en'):
     query = db.session.query(TrackManArchive, TrackManRound).join(TrackManRound, and_(TrackManRound.user_id == TrackManArchive.user_id, TrackManRound.remote_id == TrackManArchive.remote_id)).filter(TrackManArchive.user_id == user_id, TrackManRound.user_id == user_id, TrackManArchive.category == 'scorecards')
     if round_id is not None:
         query = query.filter(TrackManRound.id == round_id)
@@ -221,11 +238,13 @@ def swing_dataset(user_id, round_id=None):
                     context[path] = value
             result = raw.get('shotResult')
             eligible = result in PHYSICAL_RESULTS
+            geometry = shot_geometry(hole, raw)
+            values.update(geometry['values'])
             metrics.update(values.keys())
             if eligible:
                 physical_metrics.update(values.keys())
             contexts.update(context.keys())
-            events.append({'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': EVENT_LABELS.get(result, 'Uklassifisert hendelse'), 'eligible': eligible, 'values': values, 'context': context})
+            events.append({'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': EVENT_LABELS.get(result, 'Uklassifisert hendelse') if language=='nb' else EVENTS.get(result,'Unclassified Event'), 'eligible': eligible, 'regulation_approach': geometry['regulation_approach'], 'approach_green': green_hit(raw.get('finalLie')), 'values': values, 'context': context})
             r['events'] += 1; r['shots'] += int(eligible)
         rounds.append(r)
     # Keep owned rounds without readable shot archives selectable. A deep link
@@ -237,9 +256,9 @@ def swing_dataset(user_id, round_id=None):
         team = json.loads(model.summary).get('team')
         rounds.append({'id': model.id, 'archive_id': None, 'course': model.course_name, 'date': model.started_at.isoformat() if model.started_at else None, 'environment': model.environment, 'scope': 'team' if team is True else 'individual' if team is False else 'unknown', 'completed': bool(model.completed), 'events': 0, 'shots': 0})
     rounds.sort(key=lambda r: (r['date'] or '', r['id']), reverse=True)
-    definitions = [{**metric_definition(key), 'count': count, 'physical_count': physical_metrics[key]} for key, count in metrics.items()]
+    definitions = [{**metric_definition(key, language), 'count': count, 'physical_count': physical_metrics[key]} for key, count in metrics.items()]
     definitions.sort(key=lambda d: (d['group'], d['label'], d['key']))
-    return {'rounds': rounds, 'events': events, 'metrics': definitions, 'context_fields': [{**context_definition(k), 'count': n} for k, n in sorted(contexts.items())], 'totals': {'rounds': len(rounds), 'events': len(events), 'physical_shots': sum(e['eligible'] for e in events), 'duplicate_events_omitted': duplicates}, 'method': 'normal-holeout-rehit-v1', 'speed_default': 'mph'}
+    return {'rounds': rounds, 'events': events, 'metrics': definitions, 'context_fields': [{**context_definition(k, language), 'count': n} for k, n in sorted(contexts.items())], 'totals': {'rounds': len(rounds), 'events': len(events), 'physical_shots': sum(e['eligible'] for e in events), 'duplicate_events_omitted': duplicates}, 'method': 'normal-holeout-rehit-v1', 'speed_default': 'mph', 'field_language':language}
 
 
 def swing_shot_detail(user_id, round_id, key):
@@ -252,7 +271,7 @@ def swing_shot_detail(user_id, round_id, key):
         return None
     for phase, hole_index, hole, index, shot in iter_shots(card):
         if shot_key(phase, hole_index, index, shot) == key:
-            return {'raw': compact(shot), 'archive_id': archive.id, 'round_id': model.id}
+            return {'raw': compact(shot), 'archive_id': archive.id, 'round_id': model.id, 'geometry':map_geometry(hole, shot)}
     return None
 
 
