@@ -37,7 +37,7 @@
             <a href="{{ url_for(target) }}" {% if area == current_area %}aria-current="page"{% endif %}><svg aria-hidden="true"><use href="{{ url_for('static', filename='sports-icons.svg') }}#{{ icon }}"></use></svg><span>{{ label }}</span></a>
             {% endfor %}
             <div class="sports-nav-extra">
-                {% if sports_access.shanklife %}<a href="{{ url_for('courses.courses') }}">Baner</a><a href="{{ url_for('players.players') }}">Spillere</a>{% endif %}
+                {% if sports_access.shanklife %}<a href="{{ url_for('courses.courses') }}">Baner</a><a href="{{ url_for('players.players') }}">Spillere</a><a href="https://pro.shanklife.no/coach">Svinglinje</a>{% endif %}
                 {% if sports_access.tour %}<a href="{{ url_for('starttider.index') }}" {% if current_area == 'starttider' %}aria-current="page"{% endif %}>Starttider</a>{% endif %}
                 <a href="{{ url_for('leaderboard.live_leaderboard') }}">Live</a>
                 {% if current_user.is_admin %}<a href="{{ url_for('admin.admin_home') }}">Administrasjon</a>{% endif %}

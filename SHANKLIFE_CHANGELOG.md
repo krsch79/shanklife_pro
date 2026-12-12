@@ -1,5 +1,9 @@
 # Shanklife Pro Changelog
 
+## [2.1.14] - 2026-12-12
+- Nye og endrede TrackMan-scorekort sjekkes hvert kvarter i tillegg til den ordinære historikksynken.
+- Åpne Svinglinje fra Innsikt og velg hvem som filmes fra spillerlisten i Shanklife Pro.
+
 ## [2.1.13] - 2026-11-30
 - Ny komplett slagliste per TrackMan-runde viser alle registrerte slag og hendelser, også chipper i hullet, putter og slag uten svingmålinger, uavhengig av analysefiltrene.
 - Åpne hvert slag direkte fra listen for alle tilgjengelige målinger, originalfelt og kart. Slaglisten er tilgjengelig fra scorekortet og valgt runde i svingdata.

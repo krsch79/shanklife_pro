@@ -974,6 +974,27 @@ def me():
     return jsonify({"user": _user_payload(g.current_user)})
 
 
+@api_bp.route("/coach/players")
+@api_login_required
+def coach_players():
+    """Only public display names and stable IDs, never login or contact data."""
+    if not product_access(g.current_user)["shanklife"] or request.host.split(":")[0] == "app.shanklife.no":
+        return jsonify(error="forbidden"), 403
+    rows = db.session.execute(db.text("""
+        SELECT DISTINCT users.id, players.name FROM users
+        JOIN players ON players.id=users.player_id
+        JOIN user_app_access a ON a.user_id=users.id AND a.has_access=1
+        JOIN app_registry r ON a.app_id=r.id AND r.slug='shanklife-pro'
+        ORDER BY players.name, users.id
+    """))
+    from uuid import uuid5, NAMESPACE_URL
+    players = [{"id": str(uuid5(NAMESPACE_URL, f"https://pro.shanklife.no/coach/player/{uid}")),
+                "name": name, "isMe": uid == g.current_user.id} for uid, name in rows]
+    response = jsonify(players=players)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @api_bp.route("/bootstrap")
 @api_login_required
 def bootstrap():

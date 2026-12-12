@@ -78,6 +78,18 @@ class ApiTests(unittest.TestCase):
         else:
             os.environ["DATABASE_URL"] = self.previous_database_url
 
+    def test_coach_directory_is_pro_only_and_does_not_expose_login(self):
+        url = "/api/v1/coach/players"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self._login()
+        rows = self.client.get(url).get_json()["players"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(set(rows[0]), {"name", "id", "isMe"})
+        self.assertEqual(rows[0]["name"], "API Testspiller")
+        self.assertTrue(rows[0]["isMe"])
+        self.assertEqual(self.client.get(url).get_json()["players"], rows)
+        self.assertIn(b"https://pro.shanklife.no/coach", self.client.get("/", follow_redirects=True).data)
+
     def test_health_is_public(self):
         response = self.client.get("/api/v1/health")
 

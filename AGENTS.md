@@ -87,3 +87,4 @@
 
 - TrackMan ORM models live in `services.trackman_models`, not root `models`. Use that module for read-only probes; load configured SQLite privately and use mode=ro/query_only without importing app.py.
 - Swing browser QA must expand `.swing-extra-filters > summary` before selecting approach/hole filters inside it; they are intentionally hidden until the disclosure is opened.
+- Every APP_VERSION bump must also update the shell revision and module URLs in static/sw.js, static/trackman-swing.js and static/trackman-shot-map.js, even for server-only changes. Run test_changed_modules_have_matching_versioned_shell_assets before release.

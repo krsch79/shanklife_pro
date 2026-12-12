@@ -352,3 +352,54 @@ def start_sync(app, user_id):
                 db.session.remove()
     thread = threading.Thread(target=worker, name="trackman-sync-" + str(user_id), daemon=True)
     thread.start()
+
+
+def sync_rounds(user_id):
+    """Check scorecard revisions only. Leave full-archive coverage and status intact."""
+    with account_lock(user_id):
+        account = db.session.get(TrackManAccount, user_id)
+        if not account or not account.credentials or account.device_credentials or not account.remote_player_id:
+            raise TrackManError("Fullfør vanlig TrackMan-synk først.")
+        previous = (account.sync_state, account.sync_message)
+        token = access_token(account)
+        account.sync_state, account.sync_message = previous
+        db.session.commit()
+        client = TrackManClient(token)
+        updated = failures = 0
+        seen = set()
+        try:
+            client.load_schema()
+            profile = client.query("{me{profile{id}}}")["me"]["profile"]
+            if profile["id"] != account.remote_player_id:
+                raise TrackManError("Feil TrackMan-konto.")
+            while True:
+                value, paging = client.root("scorecards", len(seen), detail=False)
+                if not isinstance(value, (list, dict)):
+                    raise TrackManError("Mangler scorekortliste.")
+                records = items_of(value) if paging else [value]
+                for record in records:
+                    identity = record.get("id")
+                    if not identity or identity in seen or len(seen) >= 100000:
+                        raise TrackManError("Ugyldig scorekortliste.")
+                    seen.add(identity)
+                    saved = TrackManArchive.query.filter_by(user_id=user_id, category="scorecards", remote_id=identity).first()
+                    if saved and same_revision(record, json.loads(saved.payload)):
+                        continue
+                    try:
+                        detail = client.node(identity, "Scorecard")
+                        if detail.get("id") != identity:
+                            raise TrackManError("Mangler riktig scorekort.")
+                        archive(user_id, "scorecards_index", identity, record)
+                        card = archive_read(user_id, "scorecards", identity, detail, client)
+                        save_scorecard(user_id, card)
+                        db.session.commit()
+                        updated += 1
+                    except TrackManError:
+                        db.session.rollback()
+                        failures += 1
+                if not paging or not has_next(value, len(records)):
+                    return updated, failures
+                if not records:
+                    raise TrackManError("Ufullstendig side.")
+        finally:
+            client.close()

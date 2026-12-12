@@ -1,0 +1,27 @@
+[Unit]
+Description=Fetch changed TrackMan scorecards only
+ConditionPathExists=!/etc/shanklife/webapps-maintenance
+ConditionPathExists=!/run/shanklife-pro-maintenance.lock
+ConditionPathExists=!/home/kristian/shanklife_pro/instance/maintenance.lock
+[Service]
+Type=oneshot
+User=sl-pro
+Group=sl-pro
+SupplementaryGroups=shanklife-auth
+WorkingDirectory=/home/kristian/shanklife_pro
+EnvironmentFile=-/home/kristian/shanklife_pro/.env
+EnvironmentFile=/etc/shanklife/env/sl-pro.env
+ExecCondition=/bin/sh -c '! systemctl is-active --quiet shanklife-trackman-cron.service'
+ExecStart=/opt/shanklife/venvs/sl-pro/bin/python scripts/sync_trackman.py --rounds
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ReadWritePaths=/home/kristian/shanklife_pro/instance /home/kristian/shanklife_pro/uploads /var/lib/shanklife/sl-pro
+UMask=0077
+CapabilityBoundingSet=
+MemoryMax=1G
+CPUQuota=150%
+TasksMax=128
+Slice=shanklife-apps.slice
+TimeoutStartSec=240

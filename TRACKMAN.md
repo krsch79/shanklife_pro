@@ -199,3 +199,7 @@ documented in [TRACKMAN_SWING.md](TRACKMAN_SWING.md).
 
 See [TRACKMAN_STORAGE.md](TRACKMAN_STORAGE.md) for diagnostic retention,
 revision checks, golf-preserving compaction, backup, maintenance and validation.
+
+### Kvarterssjekk fra 2.1.14
+
+På Pi kjører shanklife-scorecards.timer ved minutt 12, 27, 42 og 57. Installer begge deploy/shanklife-scorecards.* i /etc/systemd/system, kjør systemctl daemon-reload og enable --now på timeren. Kontroller med systemctl list-timers og journalctl -u shanklife-scorecards.service. For retur, disable --now på timeren før forrige kodeversjon startes. Ingen tabellendringer. Bruker eksisterende isolert Python-miljø og kontolås. scripts/sync_trackman.py --rounds leser bare scorekort for tilkoblede, tidligere bekreftede kontoer, hopper over uendrede revisjoner og lar dekningsrapporten fra full synk stå. Hele historikken går fortsatt kl. 00.17, 06.17, 12.17 og 18.17. Runder kan først vises når TrackMan gjør dem tilgjengelige. Spillerlisten i /api/v1/coach/players avgrenser til Pro-tilganger og gir kun visningsnavn, stabil UUID og egenmarkering. Ingen TrackMan-data deles med Svinglinje.

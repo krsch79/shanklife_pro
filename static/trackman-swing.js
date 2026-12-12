@@ -1,6 +1,6 @@
-import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs, holeCoverage} from './trackman-swing-math.js?v=2.1.13';
+import {isNumber, summary, convert, unitLabel, paired, correlation, filterRows, grouped, sortRows, csvCell, unpackDataset, compareClubs, holeCoverage} from './trackman-swing-math.js?v=2.1.14';
 
-import {createShotMap} from './trackman-shot-map.js?v=2.1.13';
+import {createShotMap} from './trackman-shot-map.js?v=2.1.14';
 
 const root = document.querySelector('[data-swing-app]');
 if (root) boot();

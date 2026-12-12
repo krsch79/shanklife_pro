@@ -558,6 +558,34 @@ class TrackManIntegrationTests(unittest.TestCase):
             self.assertEqual(failed["source"], "hcp")
             self.assertEqual(self.db.session.get(TrackManAccount, self.owner).sync_state, "partial")
 
+    def test_incremental_scorecards(self):
+        from services.trackman_sync import sync_rounds, store_tokens
+        from services.trackman_models import TrackManAccount, TrackManRound
+        class Client:
+            revisions = ["first"]
+            calls = []
+            def __init__(self, token): self.read_errors = []
+            def load_schema(self): return {}
+            def query(self, q): return {"me": {"profile": {"id": "own-player"}}}
+            def root(self, name, offset, detail):
+                assert name == "scorecards" and not detail
+                return [{"id": "card", "lastUpdatedAt": self.revisions[-1]}], True
+            def node(self, identity, kind):
+                self.calls.append(identity)
+                return scorecard(id=identity, lastUpdatedAt=self.revisions[-1])
+            def close(self): pass
+        with self.app.app_context(), patch("services.trackman_sync.TrackManClient", Client):
+            account = self.db.session.get(TrackManAccount, self.owner)
+            store_tokens(account, {"access_token": "fake-only", "expires_in": 3600})
+            account.remote_player_id = "own-player"
+            self.db.session.commit()
+            self.assertEqual(sync_rounds(self.owner), (1, 0))
+            self.assertEqual(sync_rounds(self.owner), (0, 0))
+            Client.revisions.append("second")
+            self.assertEqual(sync_rounds(self.owner), (1, 0))
+            self.assertEqual(Client.calls, ["card", "card"])
+            self.assertEqual(TrackManRound.query.filter_by(user_id=self.owner).count(), 1)
+
     def test_expired_device_does_not_keep_polling(self):
         from services.secret_store import encrypt_secret
         from services.trackman_models import TrackManAccount

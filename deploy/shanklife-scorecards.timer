@@ -1,0 +1,8 @@
+[Unit]
+Description=Check new and revised TrackMan scorecards every quarter hour
+[Timer]
+OnCalendar=*-*-* *:12,27,42,57:00
+AccuracySec=15
+Persistent=true
+[Install]
+WantedBy=timers.target

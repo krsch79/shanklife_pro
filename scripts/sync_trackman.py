@@ -14,16 +14,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--user-id", type=int)
     parser.add_argument("--full", action="store_true", help="Forny alle rundedetaljer uavhengig av endringsstempel.")
+    parser.add_argument("--rounds", action="store_true", help="Bare nye og endrede scorekort.")
     args = parser.parse_args()
+    if args.rounds and args.full:
+        parser.error("Velg enten --rounds eller --full")
     local_flag = ROOT / "instance" / "maintenance.lock"
     if local_flag.exists() or Path(os.environ.get("SHANKLIFE_MAINTENANCE_FILE", str(local_flag))).exists():
         print("TrackMan sync deferred during maintenance.")
         return 0
     from app import create_app
     from extensions import db
-    from services.trackman_api import TrackManError
     from services.trackman_models import TrackManAccount
-    from services.trackman_sync import sync_account
+    from services.trackman_sync import sync_account, sync_rounds
     app = create_app()
     failed = False
     with app.app_context():
@@ -37,11 +39,17 @@ def main():
         ids = [a.user_id for a in accounts.all()]
         for user_id in ids:
             try:
+                if args.rounds:
+                    updated, errors = sync_rounds(user_id)
+                    print("Scorecards updated", updated, "errors", errors)
+                    failed |= bool(errors)
+                    continue
                 report = sync_account(user_id, force_full=args.full)
                 # Only counts/status in operational output, never user payloads.
                 print("TrackMan user", user_id, "sources", len(report["sources"]), "failed", len(report["errors"]), "coverage gaps", len(report["field_gaps"]))
                 failed |= bool(report["errors"])
-            except TrackManError:
+            except Exception:
+                db.session.rollback()
                 print("TrackMan user", user_id, "sync failed or busy; see private connection page.")
                 failed = True
             finally:
