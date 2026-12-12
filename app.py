@@ -393,7 +393,11 @@ def create_app():
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
-    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=180)
+    # Flask uses this as the signature age limit. ProSessionInterface and the
+    # server-side registry retain 180 days outside authenticated Svinglinje.
+    from shanklife_security import ProSessionInterface
+    app.session_interface = ProSessionInterface()
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
     app.config["SESSION_REFRESH_EACH_REQUEST"] = True
 
     db.init_app(app)

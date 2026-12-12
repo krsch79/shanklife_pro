@@ -990,6 +990,7 @@ def coach_players():
     from uuid import uuid5, NAMESPACE_URL
     players = [{"id": str(uuid5(NAMESPACE_URL, f"https://pro.shanklife.no/coach/player/{uid}")),
                 "name": name, "isMe": uid == g.current_user.id} for uid, name in rows]
+    current_app.extensions["shanklife_security"].remember_coach()
     response = jsonify(players=players)
     response.headers["Cache-Control"] = "private, no-store"
     return response

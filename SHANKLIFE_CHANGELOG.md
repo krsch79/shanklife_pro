@@ -1,5 +1,8 @@
 # Shanklife Pro Changelog
 
+## [2.1.15] - 2026-12-12
+- Når du åpner Svinglinje på web eller kobler iPhone og iPad til Pro, beholdes innloggingen i opptil 365 dager. Du kan fortsatt logge ut på delte enheter.
+
 ## [2.1.14] - 2026-12-12
 - Nye og endrede TrackMan-scorekort sjekkes hvert kvarter i tillegg til den ordinære historikksynken.
 - Åpne Svinglinje fra Innsikt og velg hvem som filmes fra spillerlisten i Shanklife Pro.

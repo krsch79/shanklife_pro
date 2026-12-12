@@ -7,7 +7,7 @@ from app import app
 
 class PwaSessionTests(unittest.TestCase):
     def test_long_lived_session_configuration(self):
-        self.assertEqual(app.config["PERMANENT_SESSION_LIFETIME"], timedelta(days=180))
+        self.assertEqual(app.config["PERMANENT_SESSION_LIFETIME"], timedelta(days=365))
         self.assertTrue(app.config["SESSION_REFRESH_EACH_REQUEST"])
         self.assertTrue(app.config["SESSION_COOKIE_HTTPONLY"])
         self.assertEqual(app.config["SESSION_COOKIE_SAMESITE"], "Lax")

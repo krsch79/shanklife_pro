@@ -90,6 +90,29 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(url).get_json()["players"], rows)
         self.assertIn(b"https://pro.shanklife.no/coach", self.client.get("/", follow_redirects=True).data)
 
+    def test_coach_365_day_session_is_fixed_and_revocable(self):
+        import time
+        self.app.config["SECURITY_STATE_DB"] = self.tmpdir.name + "/sessions.sqlite"
+        self._login()
+        cookie_name = self.app.config["SESSION_COOKIE_NAME"]
+        registry = self.app.extensions["shanklife_security"]
+        before = time.time()
+        response = self.client.get("/api/v1/coach/players")
+        self.assertEqual(response.status_code, 200)
+        cookie = self.client.get_cookie(cookie_name)
+        deadline = cookie.expires.timestamp()
+        self.assertAlmostEqual(deadline, before + 365 * 86400, delta=3)
+        with registry.connect() as conn:
+            sid, expires = conn.execute("SELECT key,expires FROM security_state WHERE kind='login'").fetchone()
+        self.assertEqual(deadline, expires)
+        self.assertEqual(self.client.get("/api/v1/auth/me").status_code, 200)
+        self.assertEqual(self.client.get_cookie(cookie_name).expires.timestamp(), deadline)
+        self.client.post("/api/v1/auth/logout", json={})
+        self.assertIsNone(registry.get("login", sid))
+        self.client.set_cookie(cookie_name, cookie.value)
+        self.assertEqual(self.client.get("/api/v1/coach/players").status_code, 401)
+        self.assertIsNone(registry.get("login", sid))
+
     def test_health_is_public(self):
         response = self.client.get("/api/v1/health")
 

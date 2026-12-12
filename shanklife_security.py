@@ -70,6 +70,19 @@ def safe_next(value, default="/"):
     return value if not parsed.scheme and not parsed.netloc else default
 
 
+from datetime import datetime, timedelta, timezone
+from flask.sessions import SecureCookieSessionInterface
+
+
+class ProSessionInterface(SecureCookieSessionInterface):
+    def get_expiration_time(self, app, current):
+        if current.permanent:
+            if current.get("_coach_until"):
+                return datetime.fromtimestamp(current["_coach_until"], timezone.utc)
+            return datetime.now(timezone.utc) + timedelta(days=180)
+        return None
+
+
 class SecurityState:
     def __init__(self, app):
         self.app = app
@@ -107,6 +120,22 @@ class SecurityState:
             row = conn.execute("SELECT value,expires FROM security_state WHERE kind=? AND key=?", (kind, key)).fetchone()
             conn.execute("DELETE FROM security_state WHERE kind=? AND key=?", (kind, key))
         return row[0] if row and row[1] > time.time() else None
+
+    def remember_coach(self):
+        """Upgrade an existing authenticated session once, without restoring revoked IDs."""
+        sid = session.get("_security_sid")
+        subject = _subject()
+        if not sid or not subject or session.get("_coach_until"):
+            return
+        now = time.time()
+        deadline = int(now) + 365 * 86400
+        with self.connect() as conn:
+            updated = conn.execute(
+                "UPDATE security_state SET expires=? WHERE kind='login' AND key=? AND value=? AND expires>?",
+                (deadline, sid, subject, now)).rowcount
+        if updated == 1:
+            session.permanent = True
+            session["_coach_until"] = deadline
 
     def revoke(self, sid):
         if sid:

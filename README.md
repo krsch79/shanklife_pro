@@ -116,3 +116,7 @@ Betaling ved Starttider: den eksisterende GolfBox-flyten stopper ved synlig posi
 ## TrackMan-svingdata
 
 Se [TRACKMAN_APPROACH.md](TRACKMAN_APPROACH.md) for innspillsavstand, personlige engelske/norske feltnavn, kart uten Google-nøkkel og den additive preferansemigreringen. Lagringsgrenser og den verifiserte arkivoppryddingen er beskrevet i [TRACKMAN_STORAGE.md](TRACKMAN_STORAGE.md).
+
+### Svinglinje fra 2.1.15
+
+Første godkjente kall til /api/v1/coach/players binder en eksisterende gyldig Pro-økt til en fast 365-dagers frist på samme enhet. ProSessionInterface bruker samme frist i den signerte HttpOnly-kapselen som i SecurityState. Annen bruk beholder 180 dager. Enheten deler denne Pro-økten med Pro-sider på samme vert. Brukerbytte, tilbakekalling, passordendringer og tilgangssjekker fungerer som før. Behold signeringsnøkkel og SECURITY_STATE_DB på tvers av versjoner. Ingen skjemaendring. Kjør pytest for tests/test_api.py og tests/test_pwa_session.py.
