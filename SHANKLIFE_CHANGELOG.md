@@ -1,5 +1,9 @@
 # Shanklife Pro Changelog
 
+## [2.1.17] - 2026-12-14
+- Utvid hvert slag direkte i rundelisten for sentrale svingdata: ball- og køllehastighet, svingspor, spinn, carry, lengde og flere tilgjengelige målinger. Hastighet vises i mph som standard og kan byttes til km/t.
+- Viser hullets registrerte lengde i overskriften sammen med par og score.
+
 ## [2.1.16] - 2026-12-14
 - Slaglisten viser score og resultat mot par for hvert hull, og gimmies vises som egne slag. Retter slag som TrackMan har merket med «Gimme» fordi en gimmie ble gitt etter slaget.
 - Viser avstand til flagget etter hvert slag, beregnet fra registrerte posisjoner. Slagdetaljene er lett tilgjengelige også på mobil.

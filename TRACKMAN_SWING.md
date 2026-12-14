@@ -213,3 +213,27 @@ Release is code-only (SHANKLIFE_DATABASE_CHANGES=0); keep isolated runtime,
 current sync timers and grants unchanged. Browser QA includes visible hole
 scores, a separate fifth-stroke concession, distance1.61m vs conceded0m,
 shot4 details, mobile cards, all source links and cross-owner denial.
+
+## Inline shot previews and hole length (2.1.17)
+
+Each row has a native HTML details/summary disclosure below it. It opens the
+populated central measurement fields without navigation, requests, persistent
+browser storage or a second copy in the database. Numbered links and the link
+inside each disclosure retain access to all original shot data and the map.
+Concessions/assigned events have an explicit no-measured-swing-data message.
+
+shot_preview uses the existing localized metric registry for labels/definitions.
+It exposes only finite numeric values, preserving zero and signed angles.
+Played shot.total and launch measurement.total remain distinct; normalized
+measurements have their own prefixed labels. Missing fields are omitted, not
+filled with zero. Unsupported/other fields remain available in full detail.
+Speeds are converted from m/s to mph by default; the page selector switches
+all preview speed values to km/h using their original numeric data attribute.
+The standalone versioned script has no imports and never fetches private data.
+The public service-worker cache contains that exact versioned script URL.
+
+Hole headings show the archived hole.distance in metres, not shot carry or the
+straight-line pin proximity. Round220 hole1 confirms 560m (Gold tee), compared
+with the different pin-position distance. Missing/invalid lengths remain unknown.
+The view is read-only; this release uses SHANKLIFE_DATABASE_CHANGES=0 and the
+existing isolated runtime and quarter-hour scorecard timer.

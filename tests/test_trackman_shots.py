@@ -43,7 +43,8 @@ class CompleteShotTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.cache_control.private)
         self.assertTrue(response.cache_control.no_store)
-        return response, [url for url in Links(response.text).links if 'shot=' in url]
+        # Both the shot number and its inline preview link to the same detail.
+        return response, list(dict.fromkeys(url for url in Links(response.text).links if 'shot=' in url))
 
     def test_hole17_chip_is_in_complete_list_and_detail_with_clean_link(self):
         rid = self.seed_round()

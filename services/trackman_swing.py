@@ -221,6 +221,35 @@ def event_row(model, phase, hole_index, hole, index, raw, language='en'):
     return {'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': label, 'eligible': eligible, 'regulation_approach': geometry['regulation_approach'], 'approach_green': green_hit(raw.get('finalLie')), 'values': values, 'context': context}
 
 
+PREVIEW_FIELDS = ('ballSpeed', 'clubSpeed', 'clubPath', 'spinRate', 'carry', 'total',
+                  'smashFactor', 'attackAngle', 'faceAngle', 'faceToPath', 'spinAxis',
+                  'launchAngle', 'launchDirection', 'dynamicLoft', 'maxHeight',
+                  'landingAngle', 'hangTime', 'swingDirection', 'swingPlane')
+
+
+def shot_preview(event, language='en'):
+    """Populated central measurements; presentation only, no imputed values."""
+    if not event['eligible']:
+        return []
+    keys = ['shot.total'] + [prefix + '.' + name for prefix in ('measurement', 'normalizedMeasurement')
+                             for name in PREVIEW_FIELDS]
+    metrics = []
+    for key in keys:
+        value = event['values'].get(key)
+        if not finite_number(value):
+            continue
+        definition = metric_definition(key, language)
+        kind = definition['unit']
+        unit = {'speed': 'mph', 'distance': 'm', 'angle': '°', 'spin': 'rpm',
+                'time': 's', 'ratio': ''}.get(kind, definition['raw_unit'])
+        display = value * (3600 / 1609.344) if kind == 'speed' else value
+        precision = 0 if kind == 'spin' else 2 if kind == 'ratio' else 1
+        metrics.append({'key': key, 'label': definition['label'], 'description': definition['description'],
+                        'unit': unit, 'value': format(display, '.' + str(precision) + 'f').replace('.', ','),
+                        'speed_ms': value if kind == 'speed' else None})
+    return metrics
+
+
 def round_shot_view(user_id, round_id, language='en'):
     """Hole scores are authoritative; a concession is a separate display row."""
     pair = _round_archive(user_id, round_id)
@@ -250,6 +279,7 @@ def round_shot_view(user_id, round_id, language='en'):
                 # A concession has no measured stroke length. Keep all raw
                 # measurements available through the original detail link.
                 event['display_total'] = event['values'].get('shot.total') if event['eligible'] else None
+                event['preview_metrics'] = shot_preview(event, language)
                 rows.append(event)
             concession = missing_gimme(hole)
             if concession:
@@ -257,10 +287,12 @@ def round_shot_view(user_id, round_id, language='en'):
                              'phase': phase, 'number': concession['number'], 'club': None,
                              'event_label': 'Gimmie · +1 slag', 'result': 'Gimme', 'eligible': False,
                              'display_total': None, 'distance_after': 0.0, 'concession_after': False,
-                             'number_uncertain': concession['number_uncertain']})
+                             'number_uncertain': concession['number_uncertain'], 'preview_metrics': []})
             score = stroke_number(hole.get('grossScore')) if hole.get('isPlayed') is not False else None
             par = stroke_number(hole.get('par'))
+            length = hole.get('distance')
             groups.append({'number': hole.get('holeNumber'), 'phase': phase, 'par': par,
+                           'length': length if finite_number(length) and length > 0 else None,
                            'score': score, 'to_par': score - par if score is not None and par else None,
                            'gimme': hole.get('gimmeWasGiven') is True, 'rows': rows})
     scored = [g for g in groups if g['phase'] == 'round' and g['score'] is not None]
