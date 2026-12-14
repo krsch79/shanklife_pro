@@ -1,7 +1,6 @@
 """Derived proximity in meters and safe GPS endpoints; original archives are immutable."""
 import math
-
-PHYSICAL = {'NormalShot', 'HoleOut', 'Rehit'}
+from services.trackman_scoring import is_physical_shot
 
 
 def finite(value):
@@ -20,7 +19,7 @@ def shot_geometry(hole, shot):
     pin = hole.get('pinPosition')
     before = horizontal_distance(shot.get('launchPosition'), pin)
     after = horizontal_distance(shot.get('finalPosition'), pin)
-    physical = shot.get('shotResult') in PHYSICAL
+    physical = is_physical_shot(hole, shot)
     par, number = hole.get('par'), shot.get('shotNumber')
     approach = bool(physical and shot.get('club') not in (None, '', 'Putter')
                     and shot.get('launchLie') not in ('Green', 'HoleCup')
@@ -49,7 +48,7 @@ def gps(position):
 def map_geometry(hole, shot):
     derived = shot_geometry(hole, shot)
     return {'start': gps(shot.get('launchPosition')), 'end': gps(shot.get('finalPosition')),
-            'pin': gps(hole.get('pinPosition')), 'physical': shot.get('shotResult') in PHYSICAL,
+            'pin': gps(hole.get('pinPosition')), 'physical': is_physical_shot(hole, shot),
             'distance_before': derived['distance_before'], 'distance_after': derived['distance_after'],
             'method': 'recorded-endpoints', 'distance_unit': 'm'}
 

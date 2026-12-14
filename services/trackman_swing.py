@@ -15,6 +15,7 @@ from services.trackman_api import own_record
 from services.trackman_models import TrackManArchive, TrackManRound
 from services.trackman_geometry import shot_geometry, map_geometry, green_hit
 from services.trackman_language import localize_metric, localize_context, EVENTS
+from services.trackman_scoring import is_physical_shot, gimme_follows_shot, missing_gimme, stroke_number
 
 DEFINITIONS = 'https://support.trackmangolf.com/hc/en-us/articles/5089892383515-Practice-Trackman-Data-Parameter-Definitions'
 SOURCES = {
@@ -94,7 +95,6 @@ METRICS = {
     'gyroSpinAngle': ('Gyrospinnvinkel', 'Ball', 'angle', 'TrackMans separate gyrospinnvinkel.'),
     'landingHeight': ('Landingshøyde', 'Ballflukt', 'distance', 'TrackMans høydefelt for landing.'),
 }
-PHYSICAL_RESULTS = {'NormalShot', 'HoleOut', 'Rehit'}
 EVENT_LABELS = {'NormalShot': 'Slag', 'HoleOut': 'I hull', 'Rehit': 'Omslag', 'Gimme': 'Gimmie', 'AutoPutt': 'Automatisk putt', 'Drop': 'Drop'}
 MEASUREMENT_PREFIXES = ('measurement.', 'normalizedMeasurement.')
 
@@ -214,7 +214,59 @@ def event_row(model, phase, hole_index, hole, index, raw, language='en'):
     result = raw.get('shotResult')
     geometry = shot_geometry(hole, raw)
     values.update(geometry['values'])
-    return {'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': EVENT_LABELS.get(result, 'Uklassifisert hendelse') if language == 'nb' else EVENTS.get(result, 'Unclassified Event'), 'eligible': result in PHYSICAL_RESULTS, 'regulation_approach': geometry['regulation_approach'], 'approach_green': green_hit(raw.get('finalLie')), 'values': values, 'context': context}
+    eligible = is_physical_shot(hole, raw)
+    label = EVENT_LABELS.get(result, 'Uklassifisert hendelse') if language == 'nb' else EVENTS.get(result, 'Unclassified Event')
+    if result == 'Gimme' and eligible:
+        label = 'Slag · gimmie gitt etterpå' if language == 'nb' else 'Shot · Gimme Given Afterwards'
+    return {'key': shot_key(phase, hole_index, index, raw), 'round_id': model.id, 'hole': hole.get('holeNumber'), 'par': hole.get('par'), 'phase': phase, 'number': raw.get('shotNumber'), 'club': raw.get('club') or 'Ukjent kølle', 'lie': raw.get('launchLie') or 'Ukjent leie', 'result': result or 'Unknown', 'event_label': label, 'eligible': eligible, 'regulation_approach': geometry['regulation_approach'], 'approach_green': green_hit(raw.get('finalLie')), 'values': values, 'context': context}
+
+
+def round_shot_view(user_id, round_id, language='en'):
+    """Hole scores are authoritative; a concession is a separate display row."""
+    pair = _round_archive(user_id, round_id)
+    empty = {'groups': [], 'score': None, 'scored_holes': 0, 'gimmes': 0, 'to_par': None}
+    if not pair:
+        return empty
+    archive, model = pair
+    card = json.loads(archive.payload)
+    if not isinstance(card, dict) or card.get('kind') != 'CoursePlay':
+        return empty
+    groups = []
+    for phase, holes in [('round', card.get('holes') or []), ('playoff', card.get('playOffHoles') or [])]:
+        for hi, hole in enumerate(holes):
+            if not isinstance(hole, dict):
+                continue
+            rows = []
+            for index, raw in enumerate(hole.get('shots') or []):
+                if not isinstance(raw, dict):
+                    continue
+                event = event_row(model, phase, hi, hole, index, raw, language)
+                conceded = bool(raw.get('shotResult') == 'Gimme' and not event['eligible']
+                                and (raw.get('finalLie') == 'HoleCup' or
+                                     (hole.get('gimmeWasGiven') is True and stroke_number(hole.get('grossScore'))
+                                      and stroke_number(raw.get('shotNumber')) == stroke_number(hole.get('grossScore')))))
+                event.update(synthetic=False, conceded=conceded, distance_after=0.0 if conceded else shot_geometry(hole, raw)['distance_after'],
+                             concession_after=gimme_follows_shot(hole, raw), number_uncertain=False)
+                # A concession has no measured stroke length. Keep all raw
+                # measurements available through the original detail link.
+                event['display_total'] = event['values'].get('shot.total') if event['eligible'] else None
+                rows.append(event)
+            concession = missing_gimme(hole)
+            if concession:
+                rows.append({'synthetic': True, 'conceded': True, 'key': None, 'hole': hole.get('holeNumber'),
+                             'phase': phase, 'number': concession['number'], 'club': None,
+                             'event_label': 'Gimmie · +1 slag', 'result': 'Gimme', 'eligible': False,
+                             'display_total': None, 'distance_after': 0.0, 'concession_after': False,
+                             'number_uncertain': concession['number_uncertain']})
+            score = stroke_number(hole.get('grossScore')) if hole.get('isPlayed') is not False else None
+            par = stroke_number(hole.get('par'))
+            groups.append({'number': hole.get('holeNumber'), 'phase': phase, 'par': par,
+                           'score': score, 'to_par': score - par if score is not None and par else None,
+                           'gimme': hole.get('gimmeWasGiven') is True, 'rows': rows})
+    scored = [g for g in groups if g['phase'] == 'round' and g['score'] is not None]
+    return {'groups': groups, 'score': sum(g['score'] for g in scored) if scored else None,
+            'scored_holes': len(scored), 'gimmes': sum(g['gimme'] for g in scored),
+            'to_par': sum(g['to_par'] for g in scored) if scored and all(g['to_par'] is not None for g in scored) else None}
 
 
 def round_shot_list(user_id, round_id, language='en'):
@@ -281,7 +333,7 @@ def swing_dataset(user_id, round_id=None, language='en'):
     rounds.sort(key=lambda r: (r['date'] or '', r['id']), reverse=True)
     definitions = [{**metric_definition(key, language), 'count': count, 'physical_count': physical_metrics[key]} for key, count in metrics.items()]
     definitions.sort(key=lambda d: (d['group'], d['label'], d['key']))
-    return {'rounds': rounds, 'events': events, 'metrics': definitions, 'context_fields': [{**context_definition(k, language), 'count': n} for k, n in sorted(contexts.items())], 'totals': {'rounds': len(rounds), 'events': len(events), 'physical_shots': sum(e['eligible'] for e in events), 'duplicate_events_omitted': duplicates}, 'method': 'normal-holeout-rehit-v1', 'speed_default': 'mph', 'field_language':language}
+    return {'rounds': rounds, 'events': events, 'metrics': definitions, 'context_fields': [{**context_definition(k, language), 'count': n} for k, n in sorted(contexts.items())], 'totals': {'rounds': len(rounds), 'events': len(events), 'physical_shots': sum(e['eligible'] for e in events), 'duplicate_events_omitted': duplicates}, 'method': 'hole-score-confirmed-gimme-v2', 'speed_default': 'mph', 'field_language':language}
 
 
 def swing_shot_detail(user_id, round_id, key, language='en'):

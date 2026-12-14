@@ -58,10 +58,10 @@ swing measurements. Zero and false are real values, distinct from absent/null.
 
 A `ScorecardShot` is not always a physical swing. Actual archived `shotResult`
 values include `NormalShot`, `HoleOut`, `Rehit`, `Gimme`, `AutoPutt` and `Drop`.
-Assigned events can themselves contain non-null speeds and other measurements.
+Assigned events can themselves contain non-null speeds and other measurements. The Gimme label can also be attached to the preceding physical swing; the score context must disambiguate it.
 
-Only **NormalShot, HoleOut and Rehit** are eligible for swing statistics. Omslag
-(Rehit) can be excluded explicitly. Gimme/AutoPutt/Drop/unknown event types remain
+NormalShot, HoleOut and Rehit are eligible for swing statistics. A Gimme-tagged preceding swing is also eligible only when confirmed by the hole score context described below. Omslag
+(Rehit) can be excluded explicitly. Assigned Gimme/AutoPutt/Drop/unknown event types remain
 inspectable via All recorded events, but never enter scatter plots, trends or
 averages. A physical event missing a particular measurement counts as an event,
 not as a zero-valued measurement. Putter swings can be selected separately; these
@@ -160,7 +160,7 @@ flow or alter the global security-maintenance marker.
 ## Complete round list (2.1.13)
 
 `/me/trackman/round/<round_id>/shots` renders every dictionary observation in
-main-hole and playoff shot arrays, in source order. It uses the same owner and
+main-hole and playoff shot arrays, in source order. From2.1.16 it groups these by hole and adds explicit concession rows using round_shot_view. It uses the same owner and
 remote-ID join as swing data but deliberately skips all analysis filters,
 pagination and ID deduplication. Empty measurement objects do not hide shots.
 Assigned events retain their labels and never become physical swings. The list
@@ -181,3 +181,35 @@ Rough to HoleCup, and is already present as a physical event with populated
 measurements. A regulation-approach filter selects shot 2 on that hole, not
 shot 3. No re-sync or data rewrite is needed. This is a code-only release
 (SHANKLIFE_DATABASE_CHANGES=0), using the existing isolated Gunicorn runtime.
+
+## Hole scores, concessions and distance (2.1.16)
+
+The round list groups all source observations by main/playoff hole, shows the
+recorded grossScore and par per hole, and totals scored main holes separately
+from playoff holes. Counts of observations are not used as the score.
+
+Verified round220 hole1: par5, grossScore5, four source shots. Shot4 is a
+17.9000575m wedge ending1.6119307m from the pin with shotResult=Gimme. The
+concession is attached to the preceding swing, not a separate source record.
+The view retains shot4 and adds a separate numbered5 concession row from the
+explicit hole.gimmeWasGiven flag. This row has no measured stroke length,
+launch measurements, detail key or fake GPS. Its distance0 is labelled as
+conceded in hole, not a measured ball position.
+
+services/trackman_scoring.py recognises a physical Gimme-tagged preceding shot
+only when the unedited played-hole score, explicit concession flag, last shot
+number=score-1, finalLie=Green and positive finite played distance agree.
+Measurement presence alone still never establishes a physical swing. Assigned
+Gimme/AutoPutt/Drop/unknown events stay excluded. Existing separate Gimme
+records are not duplicated. Ambiguous numbering is shown as unknown, not
+invented; grossScore remains authoritative. This fixes swing eligibility and
+derived proximity for context-confirmed preceding shots without admitting
+synthetic concessions into statistical samples. Original raw result is kept.
+
+Distance after each source observation uses horizontal finite x/z positions
+relative to the hole pin, in metres. Missing coordinates remain missing. The
+view does not rewrite archive/projections, preferences or putting totals.
+Release is code-only (SHANKLIFE_DATABASE_CHANGES=0); keep isolated runtime,
+current sync timers and grants unchanged. Browser QA includes visible hole
+scores, a separate fifth-stroke concession, distance1.61m vs conceded0m,
+shot4 details, mobile cards, all source links and cross-owner denial.

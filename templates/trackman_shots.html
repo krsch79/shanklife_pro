@@ -1,15 +1,29 @@
 {% extends 'base.html' %}
 {% block title %}Alle slag · {{ row.course_name }} — Shanklife{% endblock %}
+{% block head_extra %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='trackman-round-shots.css', v=app_version) }}">{% endblock %}
 {% block content %}
 {% set club_names = {'PitchingWedge': 'Pitching Wedge', 'SandWedge': 'Sand Wedge', 'LobWedge': 'Lob Wedge', 'GapWedge': 'Gap Wedge', 'ApproachWedge': 'Approach Wedge'} %}
+{% macro meters(value) %}{{ ('%.2f'|format(value))|replace('.', ',') if value is not none else '—' }}{% endmacro %}
 <div class="sports-page-heading"><div><p class="eyebrow">TRACKMAN · PRIVAT</p><h2>Alle slag i runden</h2><p class="muted">{{ row.course_name }} · {{ row.started_at|datetime_local }}</p></div><div class="button-row"><a class="button secondary" href="{{ url_for('trackman.round_detail', round_id=row.id) }}">Scorekort</a><a class="button" href="{{ url_for('trackman.swing', round_id=row.id) }}">Analyser svingdata</a></div></div>
 <section class="sports-panel" data-round-shots>
-  <p><strong>{{ events|length }} registrerte slag og hendelser</strong> · {{ physical_count }} fysiske slag</p>
-  <p class="sports-help">Hele den importerte runden i registrert rekkefølge, inkludert putter, chipper, gimmies, auto-putter, dropp og omspill. Ingen analysefiltre brukes her. Hendelser uten svingmålinger er også med; disse vises som —. Trykk på slagnummeret for målinger, originalfelt og kart.</p>
-  <div class="table-wrap"><table id="round-shots-table"><thead><tr><th scope="col">Hull</th><th scope="col">Slag</th><th scope="col">Kølle</th><th scope="col">Hendelse</th><th scope="col">Slaglengde · m</th></tr></thead><tbody>
-  {% for event in events %}<tr data-shot-key="{{ event.key }}" data-hole="{{ event.hole }}" data-number="{{ event.number }}"><th scope="row">{{ event.hole if event.hole is not none else '—' }}{% if event.phase == 'playoff' %} · Omspill{% endif %}</th><td><a href="{{ url_for('trackman.swing', round_id=row.id, shot=event.key, kind='all', view='events', scope='all') }}" aria-label="Se alle data for hull {{ event.hole if event.hole is not none else 'ukjent' }}, slag {{ event.number if event.number is not none else 'ukjent' }}{% if event.phase == 'playoff' %}, omspill{% endif %}">{{ event.number if event.number is not none else '—' }} →</a></td><td>{{ event.club|replace('Wedge', '° wedge')|replace('Iron', '-iron')|replace('Wood', '-wood') if event.club[0:1].isdigit() else club_names.get(event.club, event.club) }}</td><td>{{ event.event_label }}{% if not event.eligible %}<small>Hendelse, ikke fysisk slag</small>{% endif %}</td><td>{{ '%.1f'|format(event['values']['shot.total']) if 'shot.total' in event['values'] else '—' }}</td></tr>
-  {% else %}<tr><td colspan="5">Ingen slagdata er tilgjengelige i det importerte rundekortet ennå.</td></tr>{% endfor %}
-  </tbody></table></div>
-  <p class="sports-help">Listen viser registrerte observasjoner, ikke beregnet score. Gjentatte referanser vises også her, mens analysevisningen teller samme TrackMan-slag-ID én gang.</p>
+  <div class="sports-metric-strip round-shot-summary"><div><span>Slag i scorekortet</span><strong id="round-score">{{ view.score if view.score is not none else '—' }}</strong></div><div><span>Mot par</span><strong>{{ '%+d'|format(view.to_par) if view.to_par is not none else '—' }}</strong></div><div><span>Hull med score</span><strong>{{ view.scored_holes }}</strong></div><div><span>Gimmies · teller som slag</span><strong id="round-gimmes">{{ view.gimmes }}</strong></div></div>
+  <p class="sports-help">Scoren inkluderer gimmies og eventuelle straffeslag. En gitt gimmie vises på egen rad som +1 slag. Trykk på slagnummeret for målinger, originalfelt og kart.</p>
+  <p class="sports-help">«Til flagget etter» er horisontal avstand beregnet fra registrerte posisjoner. — betyr at data mangler. For en gimmie betyr 0,00 at ballen regnes som hullet, ikke en målt ballposisjon.</p>
 </section>
+<div id="round-shots-table" class="round-shot-groups">
+{% for group in view.groups %}
+<section class="sports-panel round-shot-hole" data-hole="{{ group.number }}" data-phase="{{ group.phase }}">
+  <div class="round-shot-heading"><h3>Hull {{ group.number if group.number is not none else '—' }}{% if group.phase == 'playoff' %} · Omspill{% endif %}</h3><p>Par {{ group.par if group.par is not none else '—' }} <span>·</span> <strong>{{ group.score if group.score is not none else '—' }} slag</strong>{% if group.to_par is not none %} <span class="round-shot-score">{{ 'Par' if group.to_par == 0 else '%+d'|format(group.to_par) }}</span>{% endif %}</p></div>
+  <div class="table-wrap"><table aria-label="Slag på hull {{ group.number }}{% if group.phase == 'playoff' %}, omspill{% endif %}"><thead><tr><th scope="col">Slag</th><th scope="col">Kølle</th><th scope="col">Hendelse</th><th scope="col">Slaglengde · m</th><th scope="col">Til flagget etter · m</th></tr></thead><tbody>
+  {% for event in group.rows %}<tr class="{{ 'round-shot-gimme' if event.conceded else '' }}" data-shot-key="{{ event.key or '' }}" data-hole="{{ group.number }}" data-number="{{ event.number if event.number is not none else '' }}" data-synthetic="{{ 'true' if event.synthetic else 'false' }}">
+    <th scope="row" data-label="Slag">{% if event.key %}<a href="{{ url_for('trackman.swing', round_id=row.id, shot=event.key, kind='all', view='events', scope='all') }}" aria-label="Se alle data for hull {{ group.number if group.number is not none else 'ukjent' }}, slag {{ event.number if event.number is not none else 'ukjent' }}{% if group.phase == 'playoff' %}, omspill{% endif %}">{{ event.number if event.number is not none else '—' }} →</a>{% else %}{{ event.number if event.number is not none else '—' }}{% endif %}</th>
+    <td data-label="Kølle">{{ event.club|replace('Wedge', '° wedge')|replace('Iron', '-iron')|replace('Wood', '-wood') if event.club and event.club[0:1].isdigit() else club_names.get(event.club, event.club) or '—' }}</td>
+    <td data-label="Hendelse">{% if event.conceded %}<strong>Gimmie · +1 slag</strong><small>Gitt putt · inngår i hullscoren</small>{% else %}{{ event.event_label }}{% if not event.eligible %}<small>Registrert hendelse</small>{% endif %}{% endif %}{% if event.number_uncertain %}<small>Slagnummer kan ikke avklares fra rundedataene.</small>{% endif %}</td>
+    <td data-label="Slaglengde · m">{{ meters(event.display_total) }}</td><td data-label="Til flagget etter · m">{{ meters(event.distance_after) }}{% if event.conceded %}<small>Gitt i hull</small>{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="5">Ingen slagdata er tilgjengelige for dette hullet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% else %}<section class="sports-panel"><p>Ingen slagdata er tilgjengelige i det importerte rundekortet ennå.</p></section>{% endfor %}
+</div>
+<p class="sports-help">Hullscoren kommer fra TrackMans scorekort, ikke antall rader. Manglende slag, straffeslag, auto-putting, redigert score eller gjentatte referanser kan gi avvik mellom radantall og score. Alle importerte observasjoner beholdes; gimmierader fra hullscorekortet har ingen egne svingmålinger.</p>
 {% endblock %}

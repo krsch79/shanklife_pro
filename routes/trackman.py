@@ -208,10 +208,9 @@ def round_shots(round_id):
     if round_id > 9223372036854775807:
         abort(404)
     row = TrackManRound.query.filter_by(id=round_id, user_id=g.current_user.id).first_or_404()
-    from services.trackman_swing import round_shot_list
-    events = round_shot_list(g.current_user.id, row.id, field_language(g.current_user.id))
-    return render_template('trackman_shots.html', row=row, events=events,
-                           physical_count=sum(event['eligible'] for event in events))
+    from services.trackman_swing import round_shot_view
+    view = round_shot_view(g.current_user.id, row.id, field_language(g.current_user.id))
+    return render_template('trackman_shots.html', row=row, view=view)
 
 
 @trackman_bp.route("/export")

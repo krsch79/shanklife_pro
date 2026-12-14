@@ -1,5 +1,9 @@
 # Shanklife Pro Changelog
 
+## [2.1.16] - 2026-12-14
+- Slaglisten viser score og resultat mot par for hvert hull, og gimmies vises som egne slag. Retter slag som TrackMan har merket med «Gimme» fordi en gimmie ble gitt etter slaget.
+- Viser avstand til flagget etter hvert slag, beregnet fra registrerte posisjoner. Slagdetaljene er lett tilgjengelige også på mobil.
+
 ## [2.1.15] - 2026-12-12
 - Når du åpner Svinglinje på web eller kobler iPhone og iPad til Pro, beholdes innloggingen i opptil 365 dager. Du kan fortsatt logge ut på delte enheter.
 
