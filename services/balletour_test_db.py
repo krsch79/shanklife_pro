@@ -18,7 +18,7 @@ from services.admin_tools import (
     _last_putt_distance,
     database_path,
 )
-from services.balletour import BALLETOUR_SERIES_NAME
+from services.balletour import SEASONS, current_season
 from services.time import server_now
 
 
@@ -106,7 +106,7 @@ def reset_balletour_test_database(rounds_per_player=TEST_DATABASE_ROUNDS_PER_PLA
     try:
         _clear_rounds(test_session)
 
-        series = test_session.query(Series).filter_by(name=BALLETOUR_SERIES_NAME).first()
+        series = test_session.query(Series).filter_by(name=SEASONS[current_season()]).first()
         if not series or not series.course:
             raise ValueError("Fant ikke BalleTour-serien i testdatabasen.")
 

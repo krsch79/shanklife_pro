@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}GolfBox AI - BalleTour2026{% endblock %}
+{% block title %}GolfBox AI - BalleTour {{ tour_year }}{% endblock %}
 
 {% block content %}
 <div class="page-title-row">
@@ -7,7 +7,7 @@
         <h2>GolfBox AI</h2>
         <p class="muted">Spør etter ledige starttider med vanlig tekst.</p>
     </div>
-    <a class="button secondary" href="{{ url_for('balletour.index') }}">BalleTour2026</a>
+    <a class="button secondary" href="{{ url_for('balletour.index') }}">BalleTour {{ tour_year }}</a>
 </div>
 
 <section class="golfbox-chat-shell">

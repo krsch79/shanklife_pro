@@ -1,15 +1,33 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from flask import g, has_request_context
 from sqlalchemy import func
 
 from models import Player, Series, SeriesPlayer
 
 BALLETOUR_SERIES_NAME = "Balletour"
-BALLETOUR_MENU_LABEL = "BalleTour2026"
+SEASONS = {2026: BALLETOUR_SERIES_NAME, 2027: "BalleTour 2027"}
+TOUR_NAMES = tuple(name.lower() for name in SEASONS.values())
 
 
-def get_balletour_series():
-    return Series.query.filter(
-        func.lower(Series.name) == BALLETOUR_SERIES_NAME.lower()
-    ).first()
+def current_season():
+    return 2027 if datetime.now(ZoneInfo("Europe/Oslo")).year >= 2027 else 2026
+
+
+def selected_season():
+    if has_request_context() and "tour_season" in g:
+        return g.tour_season
+    return current_season()
+
+
+def series_season(series):
+    return next((year for year, name in SEASONS.items() if name.lower() == series.name.lower()), None)
+
+
+def get_balletour_series(year=None):
+    name = SEASONS[selected_season() if year is None else year]
+    return Series.query.filter(func.lower(Series.name) == name.lower()).first()
 
 
 def get_balletour_course_id():
@@ -40,7 +58,7 @@ def is_balletour_player(user):
     if not user or not user.player_id:
         return False
 
-    series = get_balletour_series()
+    series = get_balletour_series(current_season())
     if not series:
         return False
 

@@ -1,5 +1,9 @@
 # Shanklife Pro Changelog
 
+## [2.1.18] - 2026-12-20
+
+- Velg 2026 eller 2027 i BalleTour for å se sesongens tabell, runder og statistikk. Nye runder går automatisk til 2027 fra 1. januar. Spillerne, banen og kravet om 20 runder er uendret.
+
 ## [2.1.17] - 2026-12-14
 - Utvid hvert slag direkte i rundelisten for sentrale svingdata: ball- og køllehastighet, svingspor, spinn, carry, lengde og flere tilgjengelige målinger. Hastighet vises i mph som standard og kan byttes til km/t.
 - Viser hullets registrerte lengde i overskriften sammen med par og score.

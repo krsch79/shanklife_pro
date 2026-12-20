@@ -1,4 +1,4 @@
-from services.tour_context import series_round_condition
+from services.tour_context import balletour_condition
 from functools import wraps
 
 import json
@@ -56,7 +56,7 @@ from services.round_length import (
     round_length_label,
     round_starting_hole_number,
 )
-from services.balletour import BALLETOUR_MENU_LABEL, get_balletour_series, is_balletour_player
+from services.balletour import SEASONS, selected_season, current_season, get_balletour_series, is_balletour_player
 from services.balletour import get_balletour_memberships
 from services.sportsmode import product_access
 from services.balletour_mcp import (
@@ -1016,7 +1016,7 @@ def bootstrap():
             },
             {
                 "id": "balletour",
-                "name": BALLETOUR_MENU_LABEL,
+                "name": f"BalleTour {current_season()}",
                 "enabled": product_access(g.current_user)["tour"],
                 "navigation": [
                     {"id": "rounds", "title": "Runder"},
@@ -1299,6 +1299,7 @@ def balletour_overview():
 
     series = _balletour_series_or_error()
     payload["enabled"] = True
+    payload.update(season=selected_season(), seasons=list(SEASONS))
     payload["tee_options"] = _balletour_tee_options(series.course) if series else []
     return jsonify(payload)
 
@@ -1470,7 +1471,7 @@ def balletour_round_detail(round_id):
     if not series:
         return jsonify({"error": {"code": "not_found", "message": "Fant ikke BalleTour-serien."}}), 404
 
-    round_obj = Round.query.filter(series_round_condition(series)).filter_by(id=round_id).first()
+    round_obj = Round.query.filter(balletour_condition()).filter_by(id=round_id).first()
     if not round_obj:
         return jsonify({"error": {"code": "not_found", "message": "Fant ikke BalleTour-runden."}}), 404
 
@@ -1488,7 +1489,7 @@ def balletour_save_hole(round_id, hole_number):
     if not series:
         return _json_error("not_found", "Fant ikke BalleTour-serien.", 404)
 
-    round_obj = Round.query.filter(series_round_condition(series)).filter_by(id=round_id).first()
+    round_obj = Round.query.filter(balletour_condition()).filter_by(id=round_id).first()
     if not round_obj:
         return _json_error("not_found", "Fant ikke BalleTour-runden.", 404)
 
@@ -1517,7 +1518,7 @@ def balletour_finish_round(round_id):
     if not series:
         return _json_error("not_found", "Fant ikke BalleTour-serien.", 404)
 
-    round_obj = Round.query.filter(series_round_condition(series)).filter_by(id=round_id).first()
+    round_obj = Round.query.filter(balletour_condition()).filter_by(id=round_id).first()
     if not round_obj:
         return _json_error("not_found", "Fant ikke BalleTour-runden.", 404)
     if round_obj.status != "ongoing":

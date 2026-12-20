@@ -8,12 +8,13 @@
         <p class="muted">{{ series.course.name }}</p>
     </div>
     <div class="button-row compact">
-        <a class="button" href="{{ url_for('balletour.new_round') }}">Start ny runde</a>
+        <a class="button" href="{{ url_for('balletour.new_round') }}">Start ny runde{% if tour_year != active_year %} ({{ active_year }}){% endif %}</a>
         <a class="button secondary" href="{{ url_for('balletour.ongoing_rounds') }}">Pågående runder</a>
     </div>
 </div>
 
 <form method="get" class="form-card compact-filter-form">
+    <input type="hidden" name="season" value="{{ tour_year }}">
     <div class="section-title-row">
         <h3>Filter</h3>
         <div class="button-row compact">

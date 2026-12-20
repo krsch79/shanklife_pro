@@ -44,6 +44,53 @@ class SportsModeTests(unittest.TestCase):
     def tearDown(self):
         self.fixture.tearDown()
 
+    def test_tour_rollover(self):
+        from unittest.mock import patch
+        from scripts.balletour_2027 import provision
+        from models import Round, CourseTee, User
+        from services.tour_context import exclude_balletour
+        with self.app.app_context():
+            with self.db.engine.connect() as connection:
+                conn = connection.connection.driver_connection
+                new_id, count, minimum = provision(conn)
+                self.assertEqual((count, minimum), (1, 20))
+                self.assertEqual(provision(conn), (new_id, 1, 20))
+            player = self.db.session.get(User, self.user_id).player_id
+            tee = CourseTee.query.filter_by(course_id=self.course_id).one().id
+
+        overview = '/api/v1/balletour/overview'
+        with patch('services.balletour.datetime') as clock:
+            clock.now.return_value = datetime(2026, 12, 31, 23, 59)
+            self.assertEqual(self.client.get(overview).json['finished_round_count'], 2)
+            self.assertEqual(self.client.get(overview+'?season=2027').json['finished_round_count'], 0)
+            clock.now.return_value = datetime(2027, 1, 1)
+            self.assertEqual(self.client.get(overview).json['season'], 2027)
+            self.assertEqual(self.client.get(overview+'?season=2026').json['finished_round_count'], 2)
+            self.assertEqual(self.client.get('/balletour/?season=2025').status_code, 404)
+            for suffix in ('', 'stats', 'stats/all', 'rounds/finished', 'players'):
+                for year in (2026, 2027):
+                    response = self.client.get(f'/balletour/{suffix}?season={year}')
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(f'BalleTour {year}', response.text)
+            self.assertIn('stats?season=2026', self.client.get('/balletour/?season=2026').text)
+            self.assertIn('season=2026', self.client.get(f'/balletour/rounds/{self.tour_round_id}').text)
+            self.assertEqual(self.client.get(f'/api/v1/balletour/rounds/{self.tour_round_id}').status_code, 200)
+            with patch('routes.api.fetch_bekkestua_weather', return_value={}), patch('routes.api._send_balletour_round_started_mail'):
+                response = self.client.post('/api/v1/balletour/rounds?season=2026', json={
+                    'players': [{'player_id': player, 'hcp': 5, 'tee_id': tee}]})
+                self.assertEqual(response.status_code, 201)
+            with patch('routes.balletour.fetch_bekkestua_weather', return_value={}), patch('routes.balletour._send_balletour_round_started_mail'):
+                response = self.client.post('/balletour/new-round?season=2026', data={'self_hcp': '5', 'self_tee': str(tee)})
+                self.assertEqual(response.status_code, 302)
+            with self.app.app_context():
+                self.assertEqual(Round.query.filter_by(series_id=new_id).count(), 2)
+                private = {row.id for row in exclude_balletour(Round.query)}
+                self.assertIn(self.private_id, private)
+                self.assertNotIn(self.tour_round_id, private)
+                self.assertFalse(any(row.id in private for row in Round.query.filter_by(series_id=new_id)))
+            self.assertEqual(self.client.get(overview).json['ongoing_round_count'], 2)
+            self.assertEqual(self.client.get(overview+'?season=2026').json['ongoing_round_count'], 0)
+
     def test_shared_history_contains_own_private_and_tour_rounds(self):
         r = self.client.get('/api/v1/sports/rounds')
         self.assertEqual(r.status_code,200)

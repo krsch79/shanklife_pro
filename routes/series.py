@@ -21,7 +21,7 @@ from models import (
 )
 from routes.auth import login_required
 from extensions import db
-from services.balletour import BALLETOUR_SERIES_NAME
+from services.balletour import TOUR_NAMES, series_season
 from services.tee_filters import (
     selected_tee_key,
     tee_filter_options,
@@ -40,7 +40,7 @@ def _series_or_404(series_id):
 
 def _club_query_for_series(series):
     query = Club.query
-    if series.name.lower() == BALLETOUR_SERIES_NAME.lower():
+    if series_season(series):
         query = query.filter(Club.sort_order >= 1)
     return query
 
@@ -138,7 +138,7 @@ def _leaderboard_rows(series, tee_ids=None):
 @login_required
 def index():
     series_rows = (
-        Series.query.filter(func.lower(Series.name) != BALLETOUR_SERIES_NAME.lower())
+        Series.query.filter(func.lower(Series.name).notin_(TOUR_NAMES))
         .order_by(Series.name.asc())
         .all()
     )
@@ -151,8 +151,8 @@ def index():
 @login_required
 def overview(series_id):
     series = _series_or_404(series_id)
-    if series.name.lower() == BALLETOUR_SERIES_NAME.lower():
-        return redirect(url_for("balletour.index"))
+    if series_season(series):
+        return redirect(url_for("balletour.index", season=series_season(series)))
 
     tee_key = selected_tee_key(request.args.get("tee"))
     tee_ids = tee_ids_for_key(series.course, tee_key)

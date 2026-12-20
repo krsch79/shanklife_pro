@@ -1,4 +1,4 @@
-from services.tour_context import series_round_condition, is_series_round
+from services.tour_context import series_round_condition, round_series
 import json
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
@@ -8,7 +8,7 @@ from extensions import db
 from models import Club, CourseHole, CourseTee, Player, Round, RoundPlayer, ScoreEntry, ScoreStat, User
 from routes.auth import login_required
 from routes.rounds import _create_round, _parse_hcp, _parse_tee, _round_weather_summary, build_course_tee_options
-from services.balletour import get_balletour_memberships, get_balletour_series, is_balletour_player
+from services.balletour import SEASONS, current_season, selected_season, series_season, get_balletour_memberships, get_balletour_series, is_balletour_player
 from services.balletour_test_db import (
     balletour_data_context,
     current_balletour_database_view,
@@ -45,6 +45,39 @@ from services.balletour_ai_stats import ask_balletour_stats_ai
 
 balletour_bp = Blueprint("balletour", __name__, url_prefix="/balletour")
 MAX_BALLETOUR_ROUND_PLAYERS = 4
+
+
+# Only result views accept a season. Creation always uses the server clock.
+RESULT_VIEWS = {
+    "balletour." + name for name in (
+        "index", "finished_rounds", "rounds", "ongoing_rounds", "stats", "all_stats",
+        "me", "players", "live_leaderboard", "live_leaderboard_partial", "ai_stats", "changelog",
+    )
+} | {
+    "api.balletour_" + name for name in (
+        "overview", "rounds", "stats", "all_stats", "players", "player_summary", "me",
+    )
+}
+
+
+@balletour_bp.before_app_request
+def select_tour_season():
+    if request.endpoint in RESULT_VIEWS and "season" in request.args:
+        year = request.args.get("season", type=int)
+        if year not in SEASONS:
+            abort(404)
+        g.tour_season = year
+
+
+@balletour_bp.url_defaults
+def keep_tour_season(endpoint, values):
+    if endpoint in RESULT_VIEWS and "tour_season" in g:
+        values.setdefault("season", g.tour_season)
+
+
+@balletour_bp.context_processor
+def season_context():
+    return dict(tour_year=selected_season(), active_year=current_season(), tour_years=SEASONS)
 
 
 def _balletour_or_404():
@@ -1435,10 +1468,11 @@ def finished_rounds():
 def round_detail(round_id):
     _require_balletour_player()
     with balletour_data_context():
-        series = _balletour_or_404()
         round_obj = Round.query.get_or_404(round_id)
-        if not is_series_round(round_obj, series) or round_obj.status != "finished":
+        series = round_series(round_obj)
+        if not series or round_obj.status != "finished":
             abort(404)
+        g.tour_season = series_season(series)
 
         tee_key = selected_tee_key(request.args.get("tee"))
         selected_player_ids = request.args.getlist("player_id")
@@ -1553,11 +1587,7 @@ def players():
     _require_balletour_player()
     with balletour_data_context():
         series = _balletour_or_404()
-        memberships = _balletour_memberships_with_rounds(
-            series,
-            get_balletour_memberships(),
-            statuses=("finished", "ongoing"),
-        )
+        memberships = get_balletour_memberships()
         users_by_player_id = {}
         for user in User.query.join(Player).order_by(func.lower(User.username)).all():
             users_by_player_id.setdefault(user.player_id, []).append(user)

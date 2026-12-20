@@ -8,7 +8,7 @@ from services.balletour import get_balletour_series, is_balletour_player
 from services.play_formats import MATCHPLAY, matchplay_status_label, matchplay_status_value, play_format_label
 from services.round_length import round_holes, round_length_label
 from services.time import format_server_datetime
-from services.tour_context import is_balletour_round, series_round_condition
+from services.tour_context import is_balletour_round, balletour_condition
 from services.trackman_rounds import row_summary, user_rounds
 
 
@@ -31,7 +31,7 @@ def product_access(user):
 
 def personal_round_players(user):
     access = product_access(user)
-    condition = series_round_condition(get_balletour_series())
+    condition = balletour_condition()
     filters = []
     if access["shanklife"]:
         filters.append(~condition)

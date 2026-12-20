@@ -4,13 +4,19 @@
 {% block content %}
 <div class="page-title-row balletour-title-row">
     <div>
-        <h2>BalleTour.</h2>
+        <h2>BalleTour {{ tour_year }}</h2>
         <p class="muted">{{ series.course.name }} · {{ series.course.hole_count }} hull</p>
     </div>
     <a class="version-link" href="{{ url_for('balletour.changelog') }}">v{{ app_version }}</a>
 </div>
+<nav class="tee-tabs" aria-label="Velg sesong">
+    <span class="tee-tabs-label">Sesong</span>
+    {% for year in tour_years %}
+    <a {% if year == tour_year %}class="active" aria-current="page"{% endif %} href="{{ url_for('balletour.index', season=year, tee=selected_tee_key) }}">{{ year }}</a>
+    {% endfor %}
+</nav>
 <div class="button-row compact balletour-home-actions">
-    <a class="button" href="{{ url_for('balletour.new_round') }}">Start ny BalleTour-runde</a>
+    <a class="button" href="{{ url_for('balletour.new_round') }}">Start ny BalleTour-runde{% if tour_year != active_year %} ({{ active_year }}){% endif %}</a>
     <a class="button secondary" href="{{ url_for('balletour.ongoing_rounds') }}">Pågående runder</a>
     <a class="button secondary" href="{{ url_for('balletour.finished_rounds') }}">Avsluttede runder</a>
 </div>
